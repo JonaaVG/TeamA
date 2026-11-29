@@ -1,9 +1,8 @@
 <script setup>
 import {useRoute, useRouter} from 'vue-router'
 import {ref, onMounted} from 'vue'
-import nl from '../../services/nl.json'
+import translations from '@/features/accountActivation/nl.json'
 import api from '@/services/api';
-const translations = nl.SetUpPasswordPage
 const route = useRoute();
 const router = useRouter();
 const status = ref(translations.checkingStatus)

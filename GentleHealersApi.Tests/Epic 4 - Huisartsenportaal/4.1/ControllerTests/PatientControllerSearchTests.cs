@@ -2,7 +2,6 @@ using System.Security.Claims;
 using GentleHealersApi.Controllers;
 using GentleHealersApi.DTOs.Patient;
 using GentleHealersApi.Services.Interfaces;
-using GentleHealersApi.Services.Interfaces.Patient;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;

@@ -3,10 +3,10 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ExcelDataReader;
 using ExcelDataReader.Exceptions;
-using GentleHealersApi.DTOs.TreatmentCode;
-using GentleHealersApi.Services.Interfaces.TreatmentCode;
+using GentleHealersApi.DTOs;
+using GentleHealersApi.Services.Interfaces;
 
-namespace GentleHealersApi.Services.TreatmentCode;
+namespace GentleHealersApi.Services;
 
 public sealed class TreatmentCodeFileReader : ITreatmentCodeReader
 {

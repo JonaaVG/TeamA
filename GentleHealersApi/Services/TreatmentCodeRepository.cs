@@ -1,16 +1,15 @@
 using System.Data;
-using GentleHealersApi.DTOs.TreatmentCode;
-using GentleHealersApi.Services.Interfaces.TreatmentCode;
+using GentleHealersApi.DTOs;
 using GentleHealersApi.Services.Interfaces;
 using Microsoft.Data.SqlClient;
 
-namespace GentleHealersApi.Services.TreatmentCode;
+namespace GentleHealersApi.Services;
 
 public sealed class TreatmentCodeRepository(ISqlConnectionFactory connectionFactory) : ITreatmentCodeRepository
 {
     public async Task ImportAsync(IReadOnlyList<TreatmentCodeImportRow> rows, string fileName, int userId, CancellationToken cancellationToken = default)
     {
-        await using var connection = await connectionFactory.GetConnectionAsync(userId);
+        await using var connection = await connectionFactory.GetAuthenticatedConnectionAsync(userId);
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         // Existing DATETIME2 columns use the hospital's local time throughout the schema.
         await using var timestampCommand = new SqlCommand("SELECT dbo.GetLocalTime();", connection, transaction);
@@ -51,14 +50,22 @@ public sealed class TreatmentCodeRepository(ISqlConnectionFactory connectionFact
             await deactivate.ExecuteNonQueryAsync(cancellationToken);
         }
 
+        // The location migration stores locations on specialties. Existing databases may still use the earlier schema.
+        await using var specialtySchema = new SqlCommand(
+            "SELECT COL_LENGTH(N'dbo.Specialty', N'LocationId');", connection, transaction);
+        var hasSpecialtyLocation = await specialtySchema.ExecuteScalarAsync(cancellationToken) is not (null or DBNull);
+        var insertSpecialty = hasSpecialtyLocation
+            ? "INSERT INTO dbo.Specialty (Name, LocationId) VALUES (@Specialty, 1);"
+            : "INSERT INTO dbo.Specialty (Name) VALUES (@Specialty);";
+
         foreach (var row in rows)
         {
-            await using var insert = new SqlCommand("""
+            await using var insert = new SqlCommand($"""
                 DECLARE @SpecialtyId int;
                 SELECT @SpecialtyId = SpecialtyId FROM dbo.Specialty WHERE Name = @Specialty;
                 IF @SpecialtyId IS NULL
                 BEGIN
-                    INSERT INTO dbo.Specialty (Name) VALUES (@Specialty);
+                    {insertSpecialty}
                     SET @SpecialtyId = CONVERT(int, SCOPE_IDENTITY());
                 END;
 
@@ -97,7 +104,7 @@ public sealed class TreatmentCodeRepository(ISqlConnectionFactory connectionFact
 
     public async Task<IReadOnlyList<TreatmentCodeDto>> GetActiveAsync(int userId, CancellationToken cancellationToken = default)
     {
-        await using var connection = await connectionFactory.GetConnectionAsync(userId);
+        await using var connection = await connectionFactory.GetAuthenticatedConnectionAsync(userId);
         await using var command = new SqlCommand("""
             SELECT t.TreatmentCodeId, t.CareCode, t.Description, s.Name AS Specialty,
                    t.DurationQuarters, t.Cost, t.PreparationNote

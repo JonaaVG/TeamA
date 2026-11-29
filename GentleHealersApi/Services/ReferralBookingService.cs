@@ -36,7 +36,8 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
         int userId, int referralTreatmentId, CancellationToken cancellationToken)
     {
         await using var connection = await connections.GetAuthenticatedConnectionAsync(userId);
-        await using var command = CreateSlotCommand(connection, userId, referralTreatmentId);
+        var usesSpecialtyLocation = await UsesSpecialtyLocationAsync(connection, null, cancellationToken);
+        await using var command = CreateSlotCommand(connection, userId, referralTreatmentId, usesSpecialtyLocation);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var slots = new List<ReferralAppointmentSlot>();
         while (await reader.ReadAsync(cancellationToken))
@@ -55,15 +56,19 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
         // Keep the availability checks and the write in one transaction to prevent overlapping reservations.
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(
             IsolationLevel.Serializable, cancellationToken);
-        await using var availability = CreateSlotCommand(connection, userId, referralTreatmentId, transaction, request);
+        var usesSpecialtyLocation = await UsesSpecialtyLocationAsync(connection, transaction, cancellationToken);
+        await using var availability = CreateSlotCommand(
+            connection, userId, referralTreatmentId, usesSpecialtyLocation, transaction, request);
         if (await availability.ExecuteScalarAsync(cancellationToken) is null)
             return false;
 
-        await using var command = new SqlCommand("""
+        var appointmentLocationColumn = usesSpecialtyLocation ? "" : "LocationId, ";
+        var appointmentLocationValue = usesSpecialtyLocation ? "" : "@LocationId, ";
+        await using var command = new SqlCommand($"""
             INSERT INTO dbo.Appointment
-                (ReferralTreatmentId, PatientId, SpecialistId, LocationId, DepartmentName,
+                (ReferralTreatmentId, PatientId, SpecialistId, {appointmentLocationColumn}DepartmentName,
                  StartTime, DurationQuarters, CreatedByUserId)
-            SELECT treatment.ReferralTreatmentId, referral.PatientId, @SpecialistId, @LocationId, specialty.Name,
+            SELECT treatment.ReferralTreatmentId, referral.PatientId, @SpecialistId, {appointmentLocationValue}specialty.Name,
                    @StartTime, treatment.DurationQuarters, @UserId
             FROM dbo.ReferralTreatment treatment
             JOIN dbo.Referral referral ON referral.ReferralId = treatment.ReferralId
@@ -87,11 +92,22 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
         return true;
     }
 
+    private static async Task<bool> UsesSpecialtyLocationAsync(
+        SqlConnection connection, SqlTransaction? transaction, CancellationToken cancellationToken)
+    {
+        // The November migration moves the location from appointments to specialties.
+        await using var command = new SqlCommand(
+            "SELECT CASE WHEN COL_LENGTH(N'dbo.Specialty', N'LocationId') IS NOT NULL THEN 1 ELSE 0 END;",
+            connection, transaction);
+        return (int)(await command.ExecuteScalarAsync(cancellationToken))! == 1;
+    }
+
     private static SqlCommand CreateSlotCommand(
-        SqlConnection connection, int userId, int referralTreatmentId,
+        SqlConnection connection, int userId, int referralTreatmentId, bool usesSpecialtyLocation,
         SqlTransaction? transaction = null, BookReferralAppointmentRequest? request = null)
     {
-        var command = new SqlCommand("""
+        var specialtyLocationFilter = usesSpecialtyLocation ? "AND location.LocationId = treatmentSpecialty.LocationId" : "";
+        var command = new SqlCommand($"""
             DECLARE @Now datetime2 = dbo.GetLocalTime();
             DECLARE @NoticeHours int = (
                 SELECT TRY_CONVERT(int, SettingValue)
@@ -131,7 +147,8 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
             JOIN dbo.Referral referral ON referral.ReferralId = treatment.ReferralId
             JOIN dbo.Patient patient ON patient.PatientId = referral.PatientId
             JOIN dbo.TreatmentCode code ON code.TreatmentCodeId = treatment.TreatmentCodeId
-            JOIN dbo.SpecialistSpecialty specialty ON specialty.SpecialtyId = code.SpecialtyId
+            JOIN dbo.Specialty treatmentSpecialty ON treatmentSpecialty.SpecialtyId = code.SpecialtyId
+            JOIN dbo.SpecialistSpecialty specialty ON specialty.SpecialtyId = treatmentSpecialty.SpecialtyId
             JOIN dbo.Specialist specialist ON specialist.SpecialistId = specialty.SpecialistId
             JOIN dbo.AppUser account ON account.UserId = specialist.UserId AND account.Status = 'Active'
             CROSS JOIN SlotStarts slot
@@ -142,6 +159,7 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
                 AND treatment.Status = 'Open' AND patient.UserId = @UserId
                 AND (@SpecialistId IS NULL OR specialist.SpecialistId = @SpecialistId)
                 AND (@LocationId IS NULL OR location.LocationId = @LocationId)
+                {specialtyLocationFilter}
                 AND hours.IsClosed = 0
                 AND CAST(slot.StartTime AS time) >= hours.OpeningTime
                 AND CAST(duration.EndTime AS date) = CAST(slot.StartTime AS date)

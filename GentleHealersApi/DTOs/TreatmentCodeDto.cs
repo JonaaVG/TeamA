@@ -1,4 +1,4 @@
-namespace GentleHealersApi.DTOs.TreatmentCode;
+namespace GentleHealersApi.DTOs;
 
 public sealed record TreatmentCodeDto(
     int TreatmentCodeId,

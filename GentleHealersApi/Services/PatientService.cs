@@ -2,10 +2,9 @@ using System.Data;
 using System.Text;
 using GentleHealersApi.DTOs.Patient;
 using GentleHealersApi.Services.Interfaces;
-using GentleHealersApi.Services.Interfaces.Patient;
 using Microsoft.Data.SqlClient;
 
-namespace GentleHealersApi.Services.Patient
+namespace GentleHealersApi.Services
 {
     public class PatientService : IPatientService
     {
@@ -26,7 +25,7 @@ namespace GentleHealersApi.Services.Patient
             if (!IsValidBsn(dto.Bsn))
                 throw new ArgumentException("Het BSN is ongeldig volgens de elfproef.");
             ValidateDateOfBirth(dto.DateOfBirth);
-            using var connection = await _connectionFactory.GetConnectionAsync(practitionerUserId);
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(practitionerUserId);
             using var transaction = connection.BeginTransaction();
             try
             {

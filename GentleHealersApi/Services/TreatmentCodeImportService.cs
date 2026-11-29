@@ -1,7 +1,7 @@
-using GentleHealersApi.DTOs.TreatmentCode;
-using GentleHealersApi.Services.Interfaces.TreatmentCode;
+using GentleHealersApi.DTOs;
+using GentleHealersApi.Services.Interfaces;
 
-namespace GentleHealersApi.Services.TreatmentCode;
+namespace GentleHealersApi.Services;
 
 public sealed class TreatmentCodeImportService(ITreatmentCodeReader reader, ITreatmentCodeRepository repository) : ITreatmentCodeImportService
 {

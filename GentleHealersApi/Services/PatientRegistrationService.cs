@@ -1,9 +1,8 @@
 using GentleHealersApi.DTOs.Patient;
 using GentleHealersApi.DTOs.User;
 using GentleHealersApi.Services.Interfaces;
-using GentleHealersApi.Services.Interfaces.Patient;
 
-namespace GentleHealersApi.Services.Patient
+namespace GentleHealersApi.Services
 {
     public class PatientRegistrationService : IPatientRegistrationService
     {
@@ -24,7 +23,7 @@ namespace GentleHealersApi.Services.Patient
         public async Task<(UserCreatedDto User, PatientCreatedDto Patient)> RegisterPatientAsync(
             RegisterPatientDto dto, int practitionerUserId)
         {
-            using var connection = await _connectionFactory.GetConnectionAsync(practitionerUserId);
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(practitionerUserId);
             using var transaction = connection.BeginTransaction();
             try
             {

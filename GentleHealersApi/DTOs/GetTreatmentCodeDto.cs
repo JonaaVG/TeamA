@@ -1,5 +1,5 @@
 
-namespace GentleHealersApi.DTOs.TreatmentCode
+namespace GentleHealersApi.DTOs
 {
     public class GetTreatmentCodeDto
     {

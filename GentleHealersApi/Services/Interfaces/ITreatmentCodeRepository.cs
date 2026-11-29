@@ -1,6 +1,6 @@
-using GentleHealersApi.DTOs.TreatmentCode;
+using GentleHealersApi.DTOs;
 
-namespace GentleHealersApi.Services.Interfaces.TreatmentCode;
+namespace GentleHealersApi.Services.Interfaces;
 
 public interface ITreatmentCodeRepository
 {

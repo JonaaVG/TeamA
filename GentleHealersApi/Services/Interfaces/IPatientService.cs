@@ -1,6 +1,6 @@
 using GentleHealersApi.DTOs.Patient;
 using Microsoft.Data.SqlClient;
-namespace GentleHealersApi.Services.Interfaces.Patient
+namespace GentleHealersApi.Services.Interfaces
 {
 
     public interface IPatientService

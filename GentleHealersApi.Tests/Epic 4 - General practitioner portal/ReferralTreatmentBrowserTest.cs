@@ -304,8 +304,12 @@ public abstract class ReferralTreatmentBrowserTest
     private IReadOnlyList<TreatmentCode> SeedTreatmentCatalog()
     {
         var suffix = Guid.NewGuid().ToString("N")[..10];
-        var specialtyId = (int)Scalar(
-            "INSERT INTO dbo.Specialty (Name) OUTPUT INSERTED.SpecialtyId VALUES (@Name);", ("@Name", $"Referral test {suffix}"));
+        var usesSpecialtyLocation = (int)Scalar(
+            "SELECT CASE WHEN COL_LENGTH(N'dbo.Specialty', N'LocationId') IS NOT NULL THEN 1 ELSE 0 END;") == 1;
+        var insertSpecialty = usesSpecialtyLocation
+            ? "INSERT INTO dbo.Specialty (Name, LocationId) OUTPUT INSERTED.SpecialtyId VALUES (@Name, 1);"
+            : "INSERT INTO dbo.Specialty (Name) OUTPUT INSERTED.SpecialtyId VALUES (@Name);";
+        var specialtyId = (int)Scalar(insertSpecialty, ("@Name", $"Referral test {suffix}"));
         return new[] { 30, 45, 30 }.Select((duration, index) =>
         {
             var code = $"E4-{suffix}-{index + 1}";

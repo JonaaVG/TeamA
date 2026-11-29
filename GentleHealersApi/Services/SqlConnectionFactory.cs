@@ -26,7 +26,7 @@ namespace GentleHealersApi.Services
         /// </summary>
         /// <param name="userId">The ID of the user for session context.</param>
         /// <returns>An opened <see cref="SqlConnection"/> with configured session context.</returns>
-        public async Task<SqlConnection> GetConnectionAsync(int userId)
+        public async Task<SqlConnection> GetAuthenticatedConnectionAsync(int userId)
         {
             var connection = await GetConnectionAsync();
 

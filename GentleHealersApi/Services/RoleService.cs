@@ -120,7 +120,7 @@ namespace GentleHealersApi.Services
             const string sql = """
         UPDATE dbo.AppUser
         SET Status = N'Inactive'
-        WHERE UserId = @UserId;
+        WHERE UserId = @UserId AND Status = N'Active';
         """;
 
             await using var command = new SqlCommand(sql, connection);

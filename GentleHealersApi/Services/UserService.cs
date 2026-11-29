@@ -1,7 +1,6 @@
 using GentleHealersApi.DTOs.User;
 using GentleHealersApi.Extensions;
 using GentleHealersApi.Services.Interfaces;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 
 namespace GentleHealersApi.Services
@@ -19,7 +18,7 @@ namespace GentleHealersApi.Services
 
         public async Task<UserCreatedDto> CreateUserAsync(CreateUserDto dto, int practitionerUserId)
         {
-            using var connection = await _connectionFactory.GetConnectionAsync(practitionerUserId);
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(practitionerUserId);
             using var transaction = connection.BeginTransaction();
             try
             {
@@ -102,7 +101,7 @@ namespace GentleHealersApi.Services
 
         public async Task DeleteUserAsync(int userId, int practitionerUserId)
         {
-            using var connection = await _connectionFactory.GetConnectionAsync(practitionerUserId);
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(practitionerUserId);
             using var transaction = connection.BeginTransaction();
             try
             {
@@ -190,7 +189,7 @@ namespace GentleHealersApi.Services
                     return false;
             }
 
-            var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password); 
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
             using var transaction = connection.BeginTransaction();
 
@@ -199,24 +198,33 @@ namespace GentleHealersApi.Services
                 var updateUser = @"
                     UPDATE dbo.AppUser
                     SET PasswordHash = @PasswordHash, Status = 'Active'
-                    WHERE UserId = @UserId";
+                    WHERE UserId = @UserId AND Status = 'Invited'";
 
                 using (var userCommand = new SqlCommand(updateUser, connection, transaction))
                 {
                     userCommand.Parameters.AddWithValue("@PasswordHash", passwordHash);
                     userCommand.Parameters.AddWithValue("@UserId", userId);
-                    await userCommand.ExecuteNonQueryAsync();
+                    if (await userCommand.ExecuteNonQueryAsync() != 1)
+                    {
+                        await transaction.RollbackAsync();
+                        return false;
+                    }
                 }
 
                 var updateToken = @"
                     UPDATE dbo.UserToken
                     SET UsedAt = SYSUTCDATETIME()
-                    WHERE UserTokenId = @TokenId";
+                    WHERE UserTokenId = @TokenId
+                      AND UsedAt IS NULL AND ExpiresAt > SYSUTCDATETIME()";
 
                 using (var tokenCommand = new SqlCommand(updateToken, connection, transaction))
                 {
                     tokenCommand.Parameters.AddWithValue("@TokenId", tokenId);
-                    await tokenCommand.ExecuteNonQueryAsync();
+                    if (await tokenCommand.ExecuteNonQueryAsync() != 1)
+                    {
+                        await transaction.RollbackAsync();
+                        return false;
+                    }
                 }
 
                 await transaction.CommitAsync();

@@ -17,6 +17,6 @@ namespace GentleHealersApi.Services.Interfaces
         /// </summary>
         /// <param name="userId">The unique ID of the user for whom the connection is established.</param>
         /// <returns>An opened <see cref="SqlConnection"/> instance.</returns>
-        Task<SqlConnection> GetConnectionAsync(int userId);
+        Task<SqlConnection> GetAuthenticatedConnectionAsync(int userId);
     }
 }

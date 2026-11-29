@@ -1,12 +1,11 @@
 using System.Data;
 using System.Text;
-using GentleHealersApi.DTOs.TreatmentCode;
+using GentleHealersApi.DTOs;
 using GentleHealersApi.Extensions;
-using GentleHealersApi.Services.Interfaces.TreatmentCode;
 using GentleHealersApi.Services.Interfaces;
 using Microsoft.Data.SqlClient;
 
-namespace GentleHealersApi.Services.TreatmentCode
+namespace GentleHealersApi.Services
 {
     public class TreatmentCodeService : ITreatmentCodeService
     {

@@ -1,3 +1,3 @@
-namespace GentleHealersApi.Services.TreatmentCode;
+namespace GentleHealersApi.Services;
 
 public sealed class TreatmentCodeImportException(string message) : Exception(message);
