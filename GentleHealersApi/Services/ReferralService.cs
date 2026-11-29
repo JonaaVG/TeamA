@@ -95,7 +95,9 @@ namespace GentleHealersApi.Services
                         INSERT INTO dbo.ReferralTreatment
                             (ReferralId, TreatmentCodeId, DurationQuarters, Note)
                         OUTPUT INSERTED.ReferralTreatmentId
-                        VALUES (@ReferralId, @TreatmentCodeId, @DurationQuarters, @Note)",
+                        SELECT @ReferralId, TreatmentCodeId, @DurationQuarters, @Note
+                        FROM dbo.TreatmentCode
+                        WHERE TreatmentCodeId = @TreatmentCodeId AND IsActive = 1",
                         connection, transaction);
 
                     var note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
@@ -105,7 +107,8 @@ namespace GentleHealersApi.Services
                     cmd.Parameters.AddWithValue("@DurationQuarters", item.DurationMinutes / 15);
                     cmd.Parameters.AddWithValue("@Note", (object?)note ?? DBNull.Value);
 
-                    var id = (int)(await cmd.ExecuteScalarAsync())!;
+                    if (await cmd.ExecuteScalarAsync() is not int id)
+                        throw new ArgumentException("Kies een beschikbare behandelcode.");
                     created.Add(new CreatedReferralTreatment(id));
                 }
 
