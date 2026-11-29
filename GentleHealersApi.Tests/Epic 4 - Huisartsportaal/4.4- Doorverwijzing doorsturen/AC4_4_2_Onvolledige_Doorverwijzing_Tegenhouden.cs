@@ -88,18 +88,22 @@ public class AC4_4_2_Onvolledige_Doorverwijzing_Tegenhouden : TestBase
     [TestCategory("TC-4.4.2-01")]
     public void TC01_Meerdere_verplichte_velden_ontbreken()
     {
+        _logger.Info("TC01: Start tegenhouden van meerdere ontbrekende verplichte velden.");
         ClickSubmit();
+        _logger.Info("TC01: Verzending geprobeerd zonder verplichte velden.");
 
         var alert = GetVisibleAlert();
         Assert.IsNotNull(alert, "Er moet een foutmelding worden getoond wanneer verplichte velden ontbreken.");
         StringAssert.Contains(alert.Text, "behandelcode");
         Assert.IsTrue(ReferralCount() == 0, "Er mag geen doorverwijzing worden opgeslagen.");
+        _logger.Info("TC01: Foutmelding getoond en geen doorverwijzing opgeslagen.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.2-02")]
     public void TC02_Geen_patient_geselecteerd()
     {
+        _logger.Info("TC02: Start controle op ontbrekende patiënt.");
         OpenReferralPage(0);
         AddReferral("Geen patiënt geselecteerd");
         ClickSubmit();
@@ -107,24 +111,28 @@ public class AC4_4_2_Onvolledige_Doorverwijzing_Tegenhouden : TestBase
         var alert = GetVisibleAlert();
         Assert.IsNotNull(alert, "Er moet een foutmelding verschijnen bij een ontbrekende patiënt.");
         Assert.IsTrue(ReferralCount() == 0, "Een doorverwijzing zonder bestaande patiënt mag niet worden opgeslagen.");
+        _logger.Info("TC02: Geen bestaande patiënt gevonden; verzending tegengehouden.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.2-03")]
     public void TC03_Geen_behandelcode_toegevoegd()
     {
+        _logger.Info("TC03: Start controle op ontbrekende behandelcode.");
         SetNotes("Geen behandelcode gekozen");
         ClickSubmit();
 
         var alert = GetVisibleAlert();
         Assert.IsNotNull(alert, "Er moet een foutmelding worden getoond als geen behandelcode is toegevoegd.");
         Assert.IsTrue(ReferralCount() == 0, "Er mag geen doorverwijzing zonder behandelcode worden opgeslagen.");
+        _logger.Info("TC03: Ontbrekende behandelcode tegengehouden.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.2-04")]
     public void TC04_Geen_tijdsduur_ingevuld()
     {
+        _logger.Info("TC04: Start controle op ontbrekende tijdsduur.");
         AddReferral("Tijdsduur ontbreekt");
         EditPendingReferral();
         SetDuration("");
@@ -134,12 +142,14 @@ public class AC4_4_2_Onvolledige_Doorverwijzing_Tegenhouden : TestBase
         var alert = GetVisibleAlert();
         Assert.IsNotNull(alert, "Een ontbrekende tijdsduur moet worden tegengehouden.");
         Assert.IsTrue(ReferralCount() == 0, "Er mag geen doorverwijzing zonder tijdsduur worden opgeslagen.");
+        _logger.Info("TC04: Ontbrekende tijdsduur tegengehouden.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.2-05")]
     public void TC05_Ongeldige_tijdsduur()
     {
+        _logger.Info("TC05: Start controle op ongeldige tijdsduur.");
         AddReferral("Ongeldige tijdsduur");
         EditPendingReferral();
         SetDuration("20");
@@ -149,23 +159,27 @@ public class AC4_4_2_Onvolledige_Doorverwijzing_Tegenhouden : TestBase
         var alert = GetVisibleAlert();
         Assert.IsNotNull(alert, "Een ongeldige tijdsduur moet worden tegengehouden.");
         Assert.IsTrue(ReferralCount() == 0, "Er mag geen doorverwijzing met een ongeldige duur worden opgeslagen.");
+        _logger.Info("TC05: Ongeldige tijdsduur van 20 minuten tegengehouden.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.2-06")]
     public void TC06_Veld_alleen_met_spaties()
     {
+        _logger.Info("TC06: Start controle op uitsluitend spaties in de toelichting.");
         SetNotes("   ");
         AddReferral(null);
 
         var pendingRows = _driver.FindElements(By.CssSelector("tbody tr")).Count;
         Assert.IsTrue(pendingRows == 1, "Een spatieveld moet worden behandeld als een lege optionele toelichting.");
+        _logger.Info("TC06: Spatieveld als lege optionele toelichting geaccepteerd.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.2-07")]
     public void TC07_Gegevens_blijven_behouden_na_foutmelding()
     {
+        _logger.Info("TC07: Start controle op behouden gegevens na foutmelding.");
         SetNotes("Deze gegevens moeten behouden blijven");
         SetDuration("30");
         ClickSubmit();
@@ -174,6 +188,7 @@ public class AC4_4_2_Onvolledige_Doorverwijzing_Tegenhouden : TestBase
         Assert.AreEqual("Deze gegevens moeten behouden blijven",
             _driver.FindElement(By.Id("specialist-notes")).GetAttribute("value"));
         Assert.AreEqual("30", _driver.FindElement(By.Id("appointment-duration")).GetAttribute("value"));
+        _logger.Info("TC07: Toelichting en tijdsduur zijn na de foutmelding behouden.");
     }
 
     private void OpenReferralPage(int patientId)

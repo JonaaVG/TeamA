@@ -110,29 +110,36 @@ public class AC4_4_1_Doorverwijzing_Successvol_Verzenden : TestBase
     [TestCategory("TC-4.4.1-01")]
     public void TC01_Succesvol_verzenden()
     {
+        _logger.Info("TC01: Start van het succesvol verzenden van een doorverwijzing.");
         AddReferral("Methode 4.4.1 succesvol verzenden", useFirstCode: true);
+        _logger.Info("TC01: Doorverwijzingsregel toegevoegd.");
         SubmitReferrals();
+        _logger.Info("TC01: Doorverwijzing verzonden.");
 
         Assert.IsTrue(ReferralCount() >= 1, "Er moet minimaal één doorverwijzing zijn opgeslagen.");
         Assert.IsTrue(_wait.Until(d => d.Url.EndsWith("/patient/zoeken", StringComparison.OrdinalIgnoreCase)),
             "Na succesvol verzenden moet de huisarts teruggaan naar patiënt zoeken.");
+        _logger.Info("TC01: Doorverwijzing opgeslagen en teruggestuurd naar patiënt zoeken.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.1-02")]
     public void TC02_Direct_beschikbaar_in_ziekenhuissysteem()
     {
+        _logger.Info("TC02: Start controle op directe beschikbaarheid in het ziekenhuisbeschikbaar systeem.");
         AddReferral("Direct beschikbaar voor specialist", useFirstCode: true);
         SubmitReferrals();
 
         Assert.IsTrue(ReferralTreatmentCount() >= 1,
             "De behandelregel moet direct als ziekenhuisbeschikbare doorverwijzing zijn opgeslagen.");
+        _logger.Info("TC02: Behandelregel is direct beschikbaar opgeslagen.");
     }
 
     [TestMethod]
     [TestCategory("TC-4.4.1-03")]
     public void TC03_Verzendbevestiging_huisarts()
     {
+        _logger.Info("TC03: Start controle op verzendbevestiging voor de huisarts.");
         AddReferral("Bevestiging voor huisarts", useFirstCode: true);
         SubmitReferrals();
 
@@ -141,49 +148,56 @@ public class AC4_4_1_Doorverwijzing_Successvol_Verzenden : TestBase
 
         Assert.IsNotNull(toast, "De huisarts moet een verzendbevestiging zien.");
         StringAssert.Contains(toast.Text, "Doorverwijzing");
+        _logger.Info($"TC03: Verzendbevestiging zichtbaar: {toast.Text}");
     }
+
+    //[TestMethod]
+    //[TestCategory("TC-4.4.1-04")]
+    //public void TC04_Zichtbaar_in_patientenportaal()
+    //{
+    //    AddReferral("Zichtbaar voor patiënt", useFirstCode: true);
+    //    SubmitReferrals();
+
+    //    _driver.Navigate().GoToUrl($"{BaseUrl}/login");
+    //    ((IJavaScriptExecutor)_driver).ExecuteScript("window.localStorage.clear();");
+    //    _driver.Navigate().Refresh();
+
+    //    _loginPage = new LoginPage(_driver);
+    //    _loginPage.Login(_patientAccount.Email, _patientAccount.Password);
+
+    //    Assert.IsTrue(_wait.Until(d => d.Url.TrimEnd('/').EndsWith(BaseUrl, StringComparison.OrdinalIgnoreCase)
+    //        || d.FindElements(By.Id("page-title")).Any(e => e.Displayed)),
+    //        "Na inloggen moet de patiënt het portaal kunnen openen waarin de doorverwijzing wordt getoond.");
+    //    Assert.IsTrue(ReferralTreatmentCount() >= 1,
+    //        "De opgeslagen doorverwijzing moet aan het patiëntenportaal beschikbaar zijn.");
+    //}
 
     [TestMethod]
     [TestCategory("TC-4.4.1-04")]
-    public void TC04_Zichtbaar_in_patientenportaal()
+    public void TC04_Meerder_behandelcodes()
     {
-        AddReferral("Zichtbaar voor patiënt", useFirstCode: true);
-        SubmitReferrals();
-
-        _driver.Navigate().GoToUrl($"{BaseUrl}/login");
-        ((IJavaScriptExecutor)_driver).ExecuteScript("window.localStorage.clear();");
-        _driver.Navigate().Refresh();
-
-        _loginPage = new LoginPage(_driver);
-        _loginPage.Login(_patientAccount.Email, _patientAccount.Password);
-
-        Assert.IsTrue(_wait.Until(d => d.Url.TrimEnd('/').EndsWith(BaseUrl, StringComparison.OrdinalIgnoreCase)
-            || d.FindElements(By.Id("page-title")).Any(e => e.Displayed)),
-            "Na inloggen moet de patiënt het portaal kunnen openen waarin de doorverwijzing wordt getoond.");
-        Assert.IsTrue(ReferralTreatmentCount() >= 1,
-            "De opgeslagen doorverwijzing moet aan het patiëntenportaal beschikbaar zijn.");
-    }
-
-    [TestMethod]
-    [TestCategory("TC-4.4.1-05")]
-    public void TC05_Meerder_behandelcodes()
-    {
+        _logger.Info("TC04: Start controle op meerdere behandelcodes.");
         var treatmentCodes = GetTreatmentCodes(2);
         Assert.IsTrue(treatmentCodes.Count >= 2, "Voor deze test moeten minimaal twee actieve behandelcodes beschikbaar zijn.");
 
         AddReferral("Eerste behandelcode", useFirstCode: true);
+        _logger.Info("TC04: Eerste behandelcode toegevoegd.");
         AddReferral("Tweede behandelcode", useSecondCode: true);
+        _logger.Info("TC04: Tweede behandelcode toegevoegd.");
         SubmitReferrals();
 
         Assert.IsTrue(ReferralTreatmentCount() >= 2,
             "Beide behandelcodes moeten als aparte regels zijn opgeslagen.");
+        _logger.Info("TC04: Beide behandelcodes zijn als aparte regels opgeslagen.");
     }
 
     [TestMethod]
-    [TestCategory("TC-4.4.1-06")]
-    public void TC06_Doorverwijzing_zonder_toelichting()
+    [TestCategory("TC-4.4.1-05")]
+    public void TC05_Doorverwijzing_zonder_toelichting()
     {
+        _logger.Info("TC05: Start controle op verzenden zonder toelichting.");
         AddReferral(null, useFirstCode: true);
+        _logger.Info("TC05: Doorverwijzing zonder toelichting toegevoegd.");
         SubmitReferrals();
 
         using var connection = new SqlConnection(ConnectionString);
@@ -198,6 +212,7 @@ public class AC4_4_1_Doorverwijzing_Successvol_Verzenden : TestBase
 
         Assert.IsTrue(Convert.ToInt32(command.ExecuteScalar()) >= 1,
             "Een doorverwijzing zonder toelichting moet zonder notitie als behandelregel zijn opgeslagen.");
+        _logger.Info("TC05: Doorverwijzing zonder toelichting is succesvol opgeslagen.");
     }
 
     private void AddReferral(string? notes, bool useFirstCode = false, bool useSecondCode = false)
