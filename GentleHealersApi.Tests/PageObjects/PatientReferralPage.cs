@@ -21,15 +21,18 @@ public sealed class PatientReferralPage : BasePage
 
     public string WaitForTitle()
     {
-        var title = CreateWait().Until(d =>
+        var wait = CreateWait();
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+
+        return wait.Until(d =>
         {
             var element = d.FindElement(PageTitle);
-            return element.Displayed && element.Text.Contains("Doorverwijzing aanmaken", StringComparison.Ordinal)
-                ? element
-                : null;
-        });
+            if (!element.Displayed)
+                return null;
 
-        return title?.Text.Trim() ?? string.Empty;
+            var title = element.Text.Trim();
+            return title.Contains("Doorverwijzing aanmaken", StringComparison.Ordinal) ? title : null;
+        }) ?? string.Empty;
     }
 
     public int GetSelectedPatientId()
