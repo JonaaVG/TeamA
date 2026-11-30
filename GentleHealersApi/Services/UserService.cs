@@ -127,5 +127,114 @@ namespace GentleHealersApi.Services
                 throw;
             }
         }
+
+        public async Task<bool> ValidateActivationTokenAsync(string email, string token)
+        {
+            using var connection = await _connectionFactory.GetConnectionAsync();
+            var query = @"
+                SELECT ut.TokenHash
+                FROM dbo.UserToken ut
+                JOIN dbo.AppUser au ON ut.UserId = au.UserId
+                WHERE au.Email = @Email
+                  AND au.Status = 'Invited'
+                  AND ut.Type = 'Activation'
+                  AND ut.ExpiresAt > SYSUTCDATETIME()
+                  AND ut.UsedAt IS NULL";
+
+            using var command = new SqlCommand(query, connection);
+            command.Parameters.AddWithValue("@Email", email.Trim().ToLowerInvariant());
+
+            using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                var storedHash = reader.GetString(0);
+                if (TokenHelper.VerifyToken(token, storedHash))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public async Task<bool> SetPasswordAsync(SetPasswordDto dto)
+        {
+            using var connection = await _connectionFactory.GetConnectionAsync();
+            var query = @"
+                SELECT ut.UserTokenId, ut.TokenHash, au.UserId
+                FROM dbo.UserToken ut
+                INNER JOIN dbo.AppUser au ON ut.UserId = au.UserId
+                WHERE au.Email = @Email
+                AND au.Status = 'Invited'
+                AND ut.Type = 'Activation'
+                AND ut.ExpiresAt > SYSUTCDATETIME()
+                AND ut.UsedAt IS NULL";
+
+            using var command = new SqlCommand(query, connection);
+            command.Parameters.AddWithValue("@Email", dto.Email.Trim().ToLowerInvariant());
+
+            int userId;
+            int tokenId;
+
+            using (var reader = await command.ExecuteReaderAsync())
+            {
+                if (!await reader.ReadAsync())
+                    return false;
+
+                tokenId = reader.GetInt32(0);
+                var storedHash = reader.GetString(1);
+                userId = reader.GetInt32(2);
+
+                if (!TokenHelper.VerifyToken(dto.Token, storedHash))
+                    return false;
+            }
+
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+
+            using var transaction = connection.BeginTransaction();
+
+            try
+            {
+                var updateUser = @"
+                    UPDATE dbo.AppUser
+                    SET PasswordHash = @PasswordHash, Status = 'Active'
+                    WHERE UserId = @UserId AND Status = 'Invited'";
+
+                using (var userCommand = new SqlCommand(updateUser, connection, transaction))
+                {
+                    userCommand.Parameters.AddWithValue("@PasswordHash", passwordHash);
+                    userCommand.Parameters.AddWithValue("@UserId", userId);
+                    if (await userCommand.ExecuteNonQueryAsync() != 1)
+                    {
+                        await transaction.RollbackAsync();
+                        return false;
+                    }
+                }
+
+                var updateToken = @"
+                    UPDATE dbo.UserToken
+                    SET UsedAt = SYSUTCDATETIME()
+                    WHERE UserTokenId = @TokenId
+                      AND UsedAt IS NULL AND ExpiresAt > SYSUTCDATETIME()";
+
+                using (var tokenCommand = new SqlCommand(updateToken, connection, transaction))
+                {
+                    tokenCommand.Parameters.AddWithValue("@TokenId", tokenId);
+                    if (await tokenCommand.ExecuteNonQueryAsync() != 1)
+                    {
+                        await transaction.RollbackAsync();
+                        return false;
+                    }
+                }
+
+                await transaction.CommitAsync();
+                return true;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
     }
 }

@@ -1,7 +1,7 @@
-using GentleHealersApi.DTOs.TreatmentCode;
+using GentleHealersApi.DTOs;
 using GentleHealersApi.Extensions;
-using GentleHealersApi.Services.TreatmentCode;
-using GentleHealersApi.Services.Interfaces.TreatmentCode;
+using GentleHealersApi.Services;
+using GentleHealersApi.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;

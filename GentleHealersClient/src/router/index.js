@@ -44,6 +44,14 @@ const routes = [
     }
   },
   {
+    path: '/activeer',
+    name: 'setuppassword',
+    component: () => import('../views/Patient/SetUpPasswordPage.vue'),
+    meta: {
+      auth: false,
+    }
+  },
+  {
     path: '/patient/aanmaken',
     name: 'addpatient',
     component: () => import('../views/Patient/AddPatientPage.vue'),
@@ -78,6 +86,18 @@ const routes = [
       auth: true,
       roles: ['Patient','AdministrativeStaff']
     }
+  },
+  {
+    path: '/patient/doorverwijzingen',
+    name: 'patient-referral-booking',
+    component: () => import('../views/Patient/PatientReferralBookingPage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+  },
+  {
+    path: '/specialist/afspraken',
+    name: 'specialist-appointments',
+    component: () => import('../views/Specialist/SpecialistAppointmentsPage.vue'),
+    meta: { auth: true, roles: ['Specialist'] },
   },
   {
     path: '/rol/management',

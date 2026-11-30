@@ -59,9 +59,16 @@ namespace GentleHealersApi.Services
                     SELECT u.Email, u.FirstName
                     FROM dbo.Patient p
                     JOIN dbo.AppUser u ON u.UserId = p.UserId
-                    WHERE p.PatientId = @PatientId", connection, transaction))
+                    WHERE p.PatientId = @PatientId
+                      AND EXISTS (
+                          SELECT 1
+                          FROM dbo.GeneralPractitioner gp
+                          WHERE gp.UserId = @UserId
+                            AND gp.PracticeId = p.PracticeId
+                      )", connection, transaction))
                 {
                     cmd.Parameters.AddWithValue("@PatientId", patientId);
+                    cmd.Parameters.AddWithValue("@UserId", practitionerUserId);
                     using var reader = await cmd.ExecuteReaderAsync();
                     if (!await reader.ReadAsync())
                         throw new ArgumentException("Onbekende patiënt.");
@@ -88,7 +95,9 @@ namespace GentleHealersApi.Services
                         INSERT INTO dbo.ReferralTreatment
                             (ReferralId, TreatmentCodeId, DurationQuarters, Note)
                         OUTPUT INSERTED.ReferralTreatmentId
-                        VALUES (@ReferralId, @TreatmentCodeId, @DurationQuarters, @Note)",
+                        SELECT @ReferralId, TreatmentCodeId, @DurationQuarters, @Note
+                        FROM dbo.TreatmentCode
+                        WHERE TreatmentCodeId = @TreatmentCodeId AND IsActive = 1",
                         connection, transaction);
 
                     var note = string.IsNullOrWhiteSpace(item.Notes) ? null : item.Notes.Trim();
@@ -98,7 +107,8 @@ namespace GentleHealersApi.Services
                     cmd.Parameters.AddWithValue("@DurationQuarters", item.DurationMinutes / 15);
                     cmd.Parameters.AddWithValue("@Note", (object?)note ?? DBNull.Value);
 
-                    var id = (int)(await cmd.ExecuteScalarAsync())!;
+                    if (await cmd.ExecuteScalarAsync() is not int id)
+                        throw new ArgumentException("Kies een beschikbare behandelcode.");
                     created.Add(new CreatedReferralTreatment(id));
                 }
 

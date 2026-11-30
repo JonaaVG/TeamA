@@ -28,18 +28,33 @@ namespace GentleHealersApi.Services
         /// <returns>An opened <see cref="SqlConnection"/> with configured session context.</returns>
         public async Task<SqlConnection> GetAuthenticatedConnectionAsync(int userId)
         {
+            var connection = await GetConnectionAsync();
+
+            try
+            {
+                using var command = new SqlCommand("sp_set_session_context", connection)
+                {
+                    CommandType = CommandType.StoredProcedure
+                };
+                command.Parameters.AddWithValue("@key", "UserId");
+                command.Parameters.AddWithValue("@value", userId);
+                command.Parameters.AddWithValue("@read_only", 1);
+
+                await command.ExecuteNonQueryAsync();
+            }
+            catch
+            {
+                await connection.DisposeAsync();
+                throw;
+            }
+
+            return connection;
+        }
+
+        public async Task<SqlConnection> GetConnectionAsync()
+        {
             var connection = new SqlConnection(_connectionString);
             await connection.OpenAsync();
-
-            using var command = new SqlCommand("sp_set_session_context", connection)
-            {
-                CommandType = CommandType.StoredProcedure
-            };
-            command.Parameters.AddWithValue("@key", "UserId");
-            command.Parameters.AddWithValue("@value", userId);
-            command.Parameters.AddWithValue("@read_only", 1);
-
-            await command.ExecuteNonQueryAsync();
             return connection;
         }
     }
