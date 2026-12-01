@@ -41,6 +41,15 @@
         <RouterLink
           v-if="userRole === 'Patient'"
           class="nav-menu-link"
+          :to="{ name: 'patient-profile' }"
+          @click="close"
+        >
+          Mijn gegevens
+        </RouterLink>
+
+        <RouterLink
+          v-if="userRole === 'Patient'"
+          class="nav-menu-link"
           :to="{ name: 'patient-referral-booking' }"
           @click="close"
         >

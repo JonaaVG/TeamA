@@ -85,6 +85,12 @@ const routes = [
     meta: { auth: true, roles: ['Patient'] },
   },
   {
+    path: '/patient/profiel',
+    name: 'patient-profile',
+    component: () => import('../views/Patient/PatientProfilePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+  },
+  {
     path: '/specialist/afspraken',
     name: 'specialist-appointments',
     component: () => import('../views/Specialist/SpecialistAppointmentsPage.vue'),
