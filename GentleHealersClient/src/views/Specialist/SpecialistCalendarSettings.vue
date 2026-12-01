@@ -79,7 +79,17 @@ onMounted(async () => {
           <template v-else-if="status.needsReconnect">{{ t.status.needsReconnect }}</template>
           <template v-else>{{ t.status.notConnected }}</template>
         </p>
-
+        <div v-if="status.isConnected" class="mt-3">
+          <a
+            href="https://myaccount.google.com/permissions"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 text-sm text-slate-600 underline hover:text-slate-900"
+          >
+            {{ t.disconnectLink}}
+            <ExternalLink class="h-3.5 w-3.5" />
+          </a>
+        </div>
         <button
           v-if="!status.isConnected"
           type="button"

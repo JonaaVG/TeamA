@@ -156,6 +156,10 @@ const roleMenuSections = computed(() => {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
       },
+      {
+        label: 'Specialist',
+        items: [{ label: 'Google calendar koppelen', to: '/specialist/agenda-koppeling' }],
+      },
     ],
     AdministrativeStaff: [
       {

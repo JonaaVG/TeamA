@@ -15,6 +15,7 @@
       "connected": "Je Google Agenda is gekoppeld.",
       "denied": "De koppeling is niet gelukt: er is geen toestemming gegeven.",
       "failed": "De koppeling is niet gelukt. Probeer het later opnieuw."
-    }
+    },
+    "disconnectLink": "Koppeling intrekken in Google-account"
   }
 }
