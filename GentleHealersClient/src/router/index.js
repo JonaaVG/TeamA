@@ -99,6 +99,15 @@ const routes = [
       roles: ['SystemAdministrator'],
     }
   },
+  {
+    path: '/beheer/praktijk-patienten/importeren',
+    name: 'patient-practice-import',
+    component: () => import('../views/Systemadministrator/PatientPracticeImportPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['SystemAdministrator'],
+    }
+  },
 
   {
   path: '/access-denied',
