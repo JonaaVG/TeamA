@@ -1,8 +1,8 @@
 <template>
   <div class="patient-practice-import-page">
     <main class="import-main">
-      <h1 id="page-title" tabindex="-1">{{ text.title }}</h1>
-      <p class="introduction">{{ text.introduction }}</p>
+      <h1 id="page-title" tabindex="0" aria-describedby="page-introduction">{{ text.title }}</h1>
+      <p id="page-introduction" class="introduction" tabindex="0">{{ text.introduction }}</p>
 
       <section class="import-card" aria-labelledby="upload-heading" :aria-busy="isLoading">
         <label class="file-label" for="patient-practice-import-file">{{ text.fileLabel }}</label>
@@ -12,6 +12,7 @@
           class="visually-hidden"
           type="file"
           name="file"
+          tabindex="-1"
           :accept="patientPracticeImportAccept"
           :disabled="isLoading"
           @change="selectFile"
@@ -20,11 +21,11 @@
           <span class="selected-file" :class="{ 'has-file': selectedFile }" aria-live="polite">
             {{ selectedFile?.name || text.filePlaceholder }}
           </span>
-          <button class="secondary-button" type="button" :disabled="isLoading" @click="openFilePicker">
+          <button class="secondary-button" type="button" aria-describedby="file-help" :disabled="isLoading" @click="openFilePicker">
             {{ text.chooseFile }}
           </button>
         </div>
-        <p class="file-help">{{ text.fileHelp }}</p>
+        <p id="file-help" class="file-help">{{ text.fileHelp }}</p>
         <p v-if="fileError" class="inline-error" role="alert">{{ fileError }}</p>
 
         <div class="actions">
@@ -57,13 +58,15 @@
         </div>
       </section>
 
-      <section v-if="importResult" class="result-card" role="status" aria-labelledby="result-heading">
+      <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ successAnnouncement }}</p>
+
+      <section v-if="importResult" class="result-card" aria-labelledby="result-heading">
         <div class="section-heading">
           <Check :size="22" aria-hidden="true" />
           <h2 id="result-heading">{{ text.successTitle }}</h2>
         </div>
-        <p>{{ importResult.message }}</p>
-        <dl class="summary-grid result-grid">
+        <p id="result-message">{{ importResult.message }}</p>
+        <dl id="result-counts" class="summary-grid result-grid">
           <div><dt>{{ text.importedCount }}</dt><dd>{{ importResult.importedCount }}</dd></div>
           <div><dt>{{ text.sentCount }}</dt><dd>{{ importResult.invitationEmailsSent }}</dd></div>
           <div><dt>{{ text.failedCount }}</dt><dd>{{ importResult.invitationEmailsFailed }}</dd></div>
@@ -93,6 +96,7 @@ const isLoading = ref(false)
 const action = ref('')
 const feedback = ref(null)
 const errorMessage = ref('')
+const successAnnouncement = ref('')
 const fileInput = ref(null)
 
 const fileError = computed(() => selectedFile.value ? validatePatientPracticeImportFile(selectedFile.value) : '')
@@ -103,6 +107,7 @@ function selectFile(event) {
   importResult.value = null
   validationErrors.value = []
   errorMessage.value = fileError.value
+  successAnnouncement.value = ''
   event.target.value = ''
 }
 
@@ -114,12 +119,21 @@ async function importFile() {
   errorMessage.value = validatePatientPracticeImportFile(selectedFile.value)
   importResult.value = null
   validationErrors.value = []
+  successAnnouncement.value = ''
   if (errorMessage.value) return
 
   action.value = 'import'
   isLoading.value = true
   try {
     importResult.value = await importPatientPractice(selectedFile.value)
+    successAnnouncement.value = [
+      text.successTitle,
+      importResult.value.message,
+      `${text.importedCount}: ${importResult.value.importedCount}`,
+      `${text.sentCount}: ${importResult.value.invitationEmailsSent}`,
+      `${text.failedCount}: ${importResult.value.invitationEmailsFailed}`,
+      importResult.value.invitationEmailsFailed > 0 ? text.sessionStorageWarning : '',
+    ].filter(Boolean).join('. ')
   } catch (error) {
     const errors = error.response?.data?.errors
     if (Array.isArray(errors)) {
@@ -135,7 +149,7 @@ async function importFile() {
 
 async function focusFeedback() {
   await nextTick()
-  feedback.value?.focus()
+  if (feedback.value) feedback.value.focus()
 }
 
 </script>
@@ -173,6 +187,7 @@ h3 { margin: 20px 0 8px; font-size: 1rem; }
 .primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #12366a; color: #fff; }
 button:disabled { cursor: not-allowed; opacity: .55; }
 button:focus-visible { outline: 3px solid #0876d1; outline-offset: 3px; }
+h1:focus-visible, .introduction:focus-visible { outline: 3px solid #0876d1; outline-offset: 4px; }
 .inline-error, .error-card { color: #7b2020; }
 .inline-error { margin: 4px 0 12px; font-weight: 700; }
 .section-heading { display: flex; align-items: center; gap: 10px; }
@@ -190,6 +205,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { border-bottom: 1px solid #d5deea; padding: 10px 12px; vertical-align: top; }
 th { background: #f3f7fb; }
 .result-card { border-color: #9ac9ac; }
+.result-card:focus { outline: 3px solid #0876d1; outline-offset: 3px; }
 .result-card .section-heading { color: #155d36; }
 .warning-message { border-left: 4px solid #b26a00; padding: 8px 12px; color: #6b4300; background: #fff9e9; }
 .error-card { display: flex; align-items: flex-start; gap: 10px; border-color: #b42318; }
