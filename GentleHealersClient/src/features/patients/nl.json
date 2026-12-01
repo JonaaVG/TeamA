@@ -70,5 +70,24 @@
     "error": "Doorverwijzingen konden niet worden opgehaald.",
     "forbidden": "U heeft geen toegang tot deze doorverwijzingen.",
     "empty": "Er zijn geen openstaande doorverwijzingen."
+  },
+  "schedule": {
+    "title": "Afspraak inplannen",
+    "subtitle": "Kies eerst de specialist, daarna ziet u de beschikbare tijden.",
+    "selected": "Geselecteerd",
+    "referredBy": "Verwezen door {name} op {date}. Duratie afspraak: {duration} minuten.",
+    "specialistsLabel": "Beschikbare specialisten",
+    "specialistPlaceholder": "Kies een specialist",
+    "noSpecialists": "Er zijn geen specialisten beschikbaar voor deze behandeling.",
+    "availableTimes": "Beschikbare tijden {name}",
+    "previousWeek": "Vorige week",
+    "nextWeek": "Volgende week",
+    "noTimesForDay": "Geen tijden beschikbaar",
+    "closedWeek": "De locatie is deze week gesloten.",
+    "loading": "Laden...",
+    "loadError": "De gegevens van deze doorverwijzing konden niet worden geladen.",
+    "scheduleError": "Het weekschema kon niet worden geladen. Probeer het opnieuw.",
+    "cancel": "Annuleren",
+    "plan": "Inplannen"
   }
 }

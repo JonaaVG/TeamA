@@ -94,6 +94,15 @@ const routes = [
     meta: { auth: true, roles: ['Patient'] },
   },
   {
+    // Patient picks a specialist and a time slot for a referral treatment
+    path: '/patient/verwijzingen/:referralTreatmentId/afspraak-plannen',
+    name: 'patient-appointment-scheduling',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+    props: (route) => ({ referralTreatmentId: Number(route.params.referralTreatmentId) }),
+  },
+
+  {
     path: '/specialist/afspraken',
     name: 'specialist-appointments',
     component: () => import('../views/Specialist/SpecialistAppointmentsPage.vue'),

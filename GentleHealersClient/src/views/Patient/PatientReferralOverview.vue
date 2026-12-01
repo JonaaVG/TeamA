@@ -78,8 +78,10 @@ const formatDate = (iso) =>
   })
 
 const plan = (referralTreatmentId) => {
-  // TODO: replace with the real appointment-planning route
-  router.push({ name: 'plan-appointment', params: { referralTreatmentId } })
+  router.push({
+    name: 'patient-appointment-scheduling',
+    params: { referralTreatmentId },
+  })
 }
 
 onMounted(async () => {
