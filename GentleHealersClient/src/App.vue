@@ -39,15 +39,6 @@
         </details>
 
         <RouterLink
-          v-if="userRole === 'Patient'"
-          class="nav-menu-link"
-          :to="{ name: 'patient-referral-booking' }"
-          @click="close"
-        >
-          {{ referralBookingText.title }}
-        </RouterLink>
-
-        <RouterLink
           v-if="userRole === 'Specialist'"
           class="nav-menu-link"
           :to="{ name: 'specialist-appointments' }"
@@ -89,7 +80,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopNavigation from '@/components/TopNavigation.vue'
-import referralBookingText from '@/features/referralBooking/nl.json'
+import { referrals as referralOverviewText } from '@/features/patients/nl.json'
 import specialistAppointmentsText from '@/features/specialistAppointments/nl.json'
 import { canImportTreatmentCodes } from '@/features/treatmentCodes/access'
 import nl from '@/features/treatmentCodes/nl.json'
@@ -132,6 +123,12 @@ const profileName = computed(() => {
 
 const roleMenuSections = computed(() => {
   const menus = {
+    Patient: [
+      {
+        label: referralOverviewText.title,
+        items: [{ label: referralOverviewText.menu, to: '/patient/doorverwijzingen' }],
+      },
+    ],
     SystemAdministrator: [
       {
         label: 'Gebruikersbeheer',

@@ -1,12 +1,6 @@
 {
-  "title": "Doorverwijzingen",
-  "openTreatments": "Openstaande behandelingen",
-  "loadingTreatments": "Behandelingen worden geladen.",
-  "noTreatments": "Je hebt geen openstaande behandelingen.",
-  "loadTreatmentsError": "Je doorverwijzingen konden niet worden opgehaald. Probeer het opnieuw.",
   "retry": "Opnieuw proberen",
   "minutes": "minuten",
-  "book": "Afspraak inplannen",
   "appointmentDay": "Datum",
   "selectSlot": "Kies een tijdslot",
   "loadingSlots": "Tijdsloten worden geladen.",

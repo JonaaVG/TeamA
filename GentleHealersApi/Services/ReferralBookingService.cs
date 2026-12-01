@@ -12,11 +12,15 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
     {
         await using var connection = await connections.GetAuthenticatedConnectionAsync(userId);
         await using var command = new SqlCommand("""
-            SELECT treatment.ReferralTreatmentId, code.CareCode, code.Description, treatment.DurationQuarters * 15
+            SELECT treatment.ReferralTreatmentId, code.CareCode, code.Description, treatment.DurationQuarters * 15,
+                   referral.CreatedAt, specialty.Name, referrer.FirstName + ' ' + referrer.LastName, referral.ExpiresAt
             FROM dbo.ReferralTreatment treatment
             JOIN dbo.Referral referral ON referral.ReferralId = treatment.ReferralId
             JOIN dbo.Patient patient ON patient.PatientId = referral.PatientId
             JOIN dbo.TreatmentCode code ON code.TreatmentCodeId = treatment.TreatmentCodeId
+            JOIN dbo.Specialty specialty ON specialty.SpecialtyId = code.SpecialtyId
+            JOIN dbo.GeneralPractitioner practitioner ON practitioner.GeneralPractitionerId = referral.GeneralPractitionerId
+            JOIN dbo.AppUser referrer ON referrer.UserId = practitioner.UserId
             WHERE patient.UserId = @UserId AND treatment.Status = 'Open'
                 AND referral.ExpiresAt > dbo.GetLocalTime()
             ORDER BY referral.ExpiresAt, treatment.ReferralTreatmentId;
@@ -27,7 +31,8 @@ public class ReferralBookingService(ISqlConnectionFactory connections)
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
         {
-            treatments.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
+            treatments.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
+                reader.GetDateTime(4), reader.GetString(5), reader.GetString(6), reader.GetDateTime(7)));
         }
         return treatments;
     }

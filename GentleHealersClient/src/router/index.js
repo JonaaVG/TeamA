@@ -80,8 +80,8 @@ const routes = [
   },
   {
     path: '/patient/doorverwijzingen',
-    name: 'patient-referral-booking',
-    component: () => import('../views/Patient/PatientReferralBookingPage.vue'),
+    name: 'referral-overview',
+    component: () => import('../views/Patient/PatientReferralOverview.vue'),
     meta: { auth: true, roles: ['Patient'] },
   },
   {

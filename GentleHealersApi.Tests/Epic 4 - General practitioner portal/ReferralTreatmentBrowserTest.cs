@@ -228,12 +228,13 @@ public abstract class ReferralTreatmentBrowserTest
             """, ("@Specialist", specialistId), ("@Treatment", bookedTreatment.Id));
 
         SignIn(Patient.Account);
-        OpenPortalMenuLink("/patient/doorverwijzingen");
-        var treatmentRow = Wait.Until(driver => driver.FindElements(ReferralTreatmentItem(bookedTreatment.Code))
+        OpenPortalMenuLink("/patient/doorverwijzingen", "Doorverwijzingen");
+        var treatmentRow = Wait.Until(driver => driver.FindElements(ReferralTreatmentItem(bookedTreatment.Id))
             .FirstOrDefault(row => row.Displayed));
-        Assert.IsTrue(Browser.FindElements(ReferralTreatmentItem(otherTreatment.Code)).Any(row => row.Displayed),
+        Assert.IsTrue(Browser.FindElements(ReferralTreatmentItem(otherTreatment.Id)).Any(row => row.Displayed),
             "The patient must be able to choose between the two referral treatments.");
-        treatmentRow.FindElement(By.XPath(".//button[normalize-space()='Afspraak inplannen']")).Click();
+        Assert.IsTrue(treatmentRow.Text.Contains(bookedTreatment.Code, StringComparison.Ordinal));
+        treatmentRow.FindElement(By.XPath(".//button[starts-with(normalize-space(), 'Inplannen')]")).Click();
 
         var slot = Wait.Until(driver => driver.FindElements(By.CssSelector("input[type='radio'][name='appointment-slot']"))
             .FirstOrDefault(input => input.Displayed && input.Enabled));
@@ -245,8 +246,8 @@ public abstract class ReferralTreatmentBrowserTest
         Assert.AreEqual(1, CountActiveAppointments(bookedTreatment.Id),
             "The patient must get exactly one appointment for the selected treatment.");
         Assert.AreEqual(0, CountActiveAppointments(otherTreatment.Id), "The other treatment must remain unbooked.");
-        Wait.Until(driver => driver.FindElements(ReferralTreatmentItem(bookedTreatment.Code)).Count == 0 &&
-            driver.FindElements(ReferralTreatmentItem(otherTreatment.Code)).Any(row => row.Displayed));
+        Wait.Until(driver => driver.FindElements(ReferralTreatmentItem(bookedTreatment.Id)).Count == 0 &&
+            driver.FindElements(ReferralTreatmentItem(otherTreatment.Id)).Any(row => row.Displayed));
     }
 
     protected void CheckSpecialistNote(SavedTreatment treatment, string? note)
@@ -286,16 +287,22 @@ public abstract class ReferralTreatmentBrowserTest
         Assert.IsEmpty(displayedNote.FindElements(By.TagName("script")), "Note markup must remain plain text.");
     }
 
-    private void OpenPortalMenuLink(string path)
+    private void OpenPortalMenuLink(string path, string? menuGroup = null)
     {
         Browser.FindElement(By.CssSelector("button[aria-controls='navigation-drawer']")).Click();
+        if (menuGroup is not null)
+        {
+            Wait.Until(driver => driver.FindElements(By.XPath($"//*[@id='navigation-drawer']//summary[normalize-space()='{menuGroup}']"))
+                .FirstOrDefault(element => element.Displayed)).Click();
+        }
+
         var link = Wait.Until(driver => driver.FindElements(By.CssSelector($"#navigation-drawer a[href='{path}']"))
             .FirstOrDefault(element => element.Displayed));
         link.Click();
     }
 
-    private static By ReferralTreatmentItem(string code) =>
-        By.XPath($"//main//li[.//span[normalize-space()='{code}']]");
+    private static By ReferralTreatmentItem(int id) =>
+        By.CssSelector($"main tbody tr[data-referral-treatment-id='{id}']");
 
     private int AddSpecialist(TestUserAccount specialist) => (int)Scalar(
         "INSERT INTO dbo.Specialist (UserId) OUTPUT INSERTED.SpecialistId VALUES (@UserId);",
