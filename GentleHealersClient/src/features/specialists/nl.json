@@ -1,0 +1,20 @@
+{
+  "googleCalendar": {
+    "title": "Google Agenda koppelen",
+    "description": "Koppel je Google Agenda zodat patiënten alleen tijdsloten kunnen boeken waarop je niet bezet bent. Het systeem ziet alleen óf je bezet bent, niet wat er in je agenda staat.",
+    "status": {
+      "notConnected": "Niet gekoppeld",
+      "connected": "Gekoppeld",
+      "needsReconnect": "Koppeling verlopen. Koppel je agenda opnieuw."
+    },
+    "connectButton": "Google Agenda koppelen",
+    "reconnectButton": "Opnieuw koppelen",
+    "loading": "Laden...",
+    "loadError": "De status van de koppeling kon niet worden opgehaald.",
+    "messages": {
+      "connected": "Je Google Agenda is gekoppeld.",
+      "denied": "De koppeling is niet gelukt: er is geen toestemming gegeven.",
+      "failed": "De koppeling is niet gelukt. Probeer het later opnieuw."
+    }
+  }
+}

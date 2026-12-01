@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { canImportTreatmentCodes, getTreatmentCodeClaims } from '@/features/treatmentCodes/access'
 import DashboardPage from '@/views/DashboardPage.vue'
-import {parseJwt} from '@/services/JwtParser.js'
+import { parseJwt } from '@/services/JwtParser.js'
 
 // Define the routes array first
 const routes = [
@@ -84,7 +84,7 @@ const routes = [
     component: () => import('../views/Patient/PatientReferralOverview.vue'),
     meta: {
       auth: true,
-      roles: ['Patient','AdministrativeStaff']
+      roles: ['Patient', 'AdministrativeStaff']
     }
   },
   {
@@ -108,13 +108,19 @@ const routes = [
       roles: ['SystemAdministrator'],
     }
   },
+  {
+    path: '/specialist/agenda-koppeling',
+    name: 'google-calendar-settings',
+    component: () => import('../views/Specialist/SpecialistCalendarSettings.vue'),
+    meta: { requiresAuth: true, roles: ['Specialist'] },
+  },
 
   {
-  path: '/access-denied',
-  name: 'accessDenied',
-  component: () => import('../views/AccessDeniedPage.vue'),
-  meta: { auth: true },
-}
+    path: '/access-denied',
+    name: 'accessDenied',
+    component: () => import('../views/AccessDeniedPage.vue'),
+    meta: { auth: true },
+  }
 ]
 
 const router = createRouter({
@@ -135,7 +141,7 @@ router.beforeEach((to, from, next) => {
   let userRole = '';
   if (token) {
     const decodedToken = parseJwt(token);
-    
+
     userRole = decodedToken?.role || '';
   }
 
@@ -147,11 +153,11 @@ router.beforeEach((to, from, next) => {
     next({ name: 'dashboard' })
   } else if (to.meta.roles && !to.meta.roles.includes(userRole)) {
     next({ name: 'accessDenied' })
-  }else {
+  } else {
     // Allow navigation
     next()
   }
-})  
+})
 router.afterEach(() => {
   setTimeout(() => {
     const resetter = document.getElementById('focus-resetter')

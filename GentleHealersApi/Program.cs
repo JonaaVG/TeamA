@@ -5,6 +5,8 @@ using GentleHealersApi.Services.Email;
 using GentleHealersApi.Services;
 using GentleHealersApi.Services.Interfaces;
 using GentleHealersApi.DTOs;
+using GentleHealersApi.DTOs.GoogleCalendar;
+using GentleHealersApi.Services.GoogleCalendar;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,9 +44,11 @@ builder.Services.AddAuthentication(options =>
         IssuerSigningKey = new SymmetricSecurityKey(key)
     };
 });
+builder.Services.Configure<GoogleCalendarOptions>(
+    builder.Configuration.GetSection(GoogleCalendarOptions.SectionName));
 
 builder.Services.AddAuthorization();
-
+builder.Services.AddDataProtection();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
@@ -61,6 +65,7 @@ builder.Services.AddScoped<ReferralBookingService>();
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
+builder.Services.AddHttpClient<IGoogleCalendarService, GoogleCalendarService>();
 var app = builder.Build();
 
 
