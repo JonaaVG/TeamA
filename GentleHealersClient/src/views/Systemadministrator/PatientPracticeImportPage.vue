@@ -1,68 +1,3 @@
-<script setup>
-import { computed, nextTick, ref } from 'vue'
-import { Check, CircleAlert, LoaderCircle } from 'lucide-vue-next'
-import text from '@/features/patientPracticeImport/nl.json'
-import {
-  importPatientPractice,
-  getPatientPracticeImportError,
-  patientPracticeImportAccept,
-  validatePatientPracticeImportFile,
-} from '@/services/patientPracticeImport'
-
-const selectedFile = ref(null)
-const importResult = ref(null)
-const validationErrors = ref([])
-const isLoading = ref(false)
-const action = ref('')
-const feedback = ref(null)
-const errorMessage = ref('')
-const fileInput = ref(null)
-
-const fileError = computed(() => selectedFile.value ? validatePatientPracticeImportFile(selectedFile.value) : '')
-const canImport = computed(() => Boolean(selectedFile.value) && !fileError.value && !isLoading.value)
-
-function selectFile(event) {
-  selectedFile.value = event.target.files?.[0] ?? null
-  importResult.value = null
-  validationErrors.value = []
-  errorMessage.value = fileError.value
-  event.target.value = ''
-}
-
-function openFilePicker() {
-  if (!isLoading.value) fileInput.value?.click()
-}
-
-async function importFile() {
-  errorMessage.value = validatePatientPracticeImportFile(selectedFile.value)
-  importResult.value = null
-  validationErrors.value = []
-  if (errorMessage.value) return
-
-  action.value = 'import'
-  isLoading.value = true
-  try {
-    importResult.value = await importPatientPractice(selectedFile.value)
-  } catch (error) {
-    const errors = error.response?.data?.errors
-    if (Array.isArray(errors)) {
-      validationErrors.value = errors
-      errorMessage.value = text.validationError
-    } else errorMessage.value = getPatientPracticeImportError(error)
-  } finally {
-    isLoading.value = false
-    action.value = ''
-    await focusFeedback()
-  }
-}
-
-async function focusFeedback() {
-  await nextTick()
-  feedback.value?.focus()
-}
-
-</script>
-
 <template>
   <div class="patient-practice-import-page">
     <main class="import-main">
@@ -70,7 +5,6 @@ async function focusFeedback() {
       <p class="introduction">{{ text.introduction }}</p>
 
       <section class="import-card" aria-labelledby="upload-heading" :aria-busy="isLoading">
-        <h2 id="upload-heading">Importbestand</h2>
         <label class="file-label" for="patient-practice-import-file">{{ text.fileLabel }}</label>
         <input
           id="patient-practice-import-file"
@@ -140,6 +74,71 @@ async function focusFeedback() {
     </main>
   </div>
 </template>
+
+<script setup>
+import { computed, nextTick, ref } from 'vue'
+import { Check, CircleAlert, LoaderCircle } from 'lucide-vue-next'
+import text from '@/features/patientPracticeImport/nl.json'
+import {
+  importPatientPractice,
+  getPatientPracticeImportError,
+  patientPracticeImportAccept,
+  validatePatientPracticeImportFile,
+} from '@/services/patientPracticeImport'
+
+const selectedFile = ref(null)
+const importResult = ref(null)
+const validationErrors = ref([])
+const isLoading = ref(false)
+const action = ref('')
+const feedback = ref(null)
+const errorMessage = ref('')
+const fileInput = ref(null)
+
+const fileError = computed(() => selectedFile.value ? validatePatientPracticeImportFile(selectedFile.value) : '')
+const canImport = computed(() => Boolean(selectedFile.value) && !fileError.value && !isLoading.value)
+
+function selectFile(event) {
+  selectedFile.value = event.target.files?.[0] ?? null
+  importResult.value = null
+  validationErrors.value = []
+  errorMessage.value = fileError.value
+  event.target.value = ''
+}
+
+function openFilePicker() {
+  if (!isLoading.value) fileInput.value?.click()
+}
+
+async function importFile() {
+  errorMessage.value = validatePatientPracticeImportFile(selectedFile.value)
+  importResult.value = null
+  validationErrors.value = []
+  if (errorMessage.value) return
+
+  action.value = 'import'
+  isLoading.value = true
+  try {
+    importResult.value = await importPatientPractice(selectedFile.value)
+  } catch (error) {
+    const errors = error.response?.data?.errors
+    if (Array.isArray(errors)) {
+      validationErrors.value = errors
+      errorMessage.value = text.validationError
+    } else errorMessage.value = getPatientPracticeImportError(error)
+  } finally {
+    isLoading.value = false
+    action.value = ''
+    await focusFeedback()
+  }
+}
+
+async function focusFeedback() {
+  await nextTick()
+  feedback.value?.focus()
+}
+
+</script>
 
 <style scoped>
 .patient-practice-import-page {

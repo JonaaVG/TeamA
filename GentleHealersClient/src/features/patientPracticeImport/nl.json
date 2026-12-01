@@ -1,6 +1,6 @@
 {
   "title": "Praktijk en patiëntaccounts importeren",
-  "introduction": "Upload een Excel- of CSV-bestand om één huisartsenpraktijk en de bijbehorende patiëntaccounts aan te maken. Ontbrekende zorgverzekeraars uit het bestand worden automatisch toegevoegd. Het bestand wordt eerst gecontroleerd; bij fouten wordt niets opgeslagen.",
+  "introduction": "Upload een Excel- of CSV-bestand om één huisartsenpraktijk en de bijbehorende patiëntaccounts aan te maken. Het bestand wordt eerst gecontroleerd; bij fouten wordt niets opgeslagen.",
   "fileLabel": "Importbestand",
   "filePlaceholder": "Nog geen bestand gekozen",
   "chooseFile": "Bestand kiezen",
