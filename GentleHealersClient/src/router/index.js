@@ -101,7 +101,12 @@ const routes = [
     meta: { auth: true, roles: ['Patient'] },
     props: (route) => ({ referralTreatmentId: Number(route.params.referralTreatmentId) }),
   },
-
+  {
+    path: '/admin/locaties',
+    name: 'location-management',
+    component: () => import('@/views/SystemAdministrator/LocationManagementPage.vue'),
+    meta: { requiresRole: 'SystemAdministrator' },
+  },
   {
     path: '/specialist/afspraken',
     name: 'specialist-appointments',

@@ -1,1 +1,13 @@
 @import "tailwindcss";
+
+@layer components {
+  .form-field {
+    @apply w-full rounded-md border border-blue-300 bg-white px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-700;
+  }
+  .form-field[aria-invalid='true'] {
+    @apply border-red-500;
+  }
+  .form-error {
+    @apply mt-1 text-sm text-red-700;
+  }
+}

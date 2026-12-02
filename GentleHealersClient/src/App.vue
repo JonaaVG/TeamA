@@ -137,6 +137,10 @@ const roleMenuSections = computed(() => {
         label: 'Gebruikersbeheer',
         items: [{ label: 'Rollen en rechten', to: '/rol/management' }],
       },
+      {
+        label: 'Locaties',
+        items: [{ label: 'Locaties beheren', to: '/admin/locaties' }],
+      },
     ],
     GeneralPractitioner: [
       {

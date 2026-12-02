@@ -88,6 +88,11 @@
     "loadError": "De gegevens van deze doorverwijzing konden niet worden geladen.",
     "scheduleError": "Het weekschema kon niet worden geladen. Probeer het opnieuw.",
     "cancel": "Annuleren",
-    "plan": "Inplannen"
+    "plan": "Inplannen",
+    "weekNavLabel": "Weekselectie",
+    "previousWeekLabel": "Vorige week bekijken",
+    "nextWeekLabel": "Volgende week bekijken",
+    "dayTimesLabel": "Beschikbare tijden op {day}",
+    "slotLabel": "{time} op {day}"
   }
 }

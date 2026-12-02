@@ -75,7 +75,8 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
             busy.AddRange(await LoadAppointmentsAsync(specialistConn, specialist.SpecialistId, from, to, ct));
             busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
         }
-
+        var noticeHours = await GetMinBookingNoticeHoursAsync(connection, ct);
+        var earliestBookable = NowLocal().AddHours(noticeHours);
         // Google Agenda is optioneel: niet gekoppeld of niet bereikbaar = alleen applicatiegegevens
         var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
         var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
@@ -92,7 +93,7 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
             }
         }
 
-        var days = BuildDays(from, info.DurationQuarters, opening, busy, NowLocal());
+        var days = BuildDays(from, info.DurationQuarters, opening, busy, earliestBookable);
 
         return new WeekScheduleDto(from, to.AddDays(-1), info.DurationQuarters, calendarChecked, days);
     }
@@ -104,7 +105,7 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
         int durationQuarters,
         IReadOnlyDictionary<int, (TimeSpan Open, TimeSpan Close)> opening,
         IReadOnlyList<(DateTime Start, DateTime End)> busy,
-        DateTime now)
+        DateTime earliestBookable)
     {
         var duration = TimeSpan.FromMinutes(SlotMinutes * durationQuarters);
         var step = TimeSpan.FromMinutes(SlotMinutes);
@@ -122,7 +123,8 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
 
             for (var start = open; start + duration <= close; start += step)
             {
-                if (start <= now) continue;
+                // A slot exactly at the boundary is still allowed (24h notice = from now + 24h)
+                if (start < earliestBookable) continue;
                 var end = start + duration;
                 var overlaps = busy.Any(b => b.Start < end && b.End > start);
                 if (!overlaps) slots.Add(start);
@@ -265,5 +267,23 @@ WHERE SpecialistId = @SpecialistId
         while (await reader.ReadAsync(ct))
             list.Add((reader.GetDateTime(0), reader.GetDateTime(1)));
         return list;
+    }
+
+    private async Task<int> GetMinBookingNoticeHoursAsync(SqlConnection conn, CancellationToken ct)
+    {
+        const string sql = @"
+        SELECT SettingValue
+        FROM dbo.Setting
+        WHERE SettingKey = @key;";
+
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@key", "MinBookingNoticeHours");
+
+        var result = await cmd.ExecuteScalarAsync(ct);
+
+        // Fall back to 0 (no restriction) if the setting is missing or invalid
+        return result != null && int.TryParse(result.ToString(), out var hours) && hours >= 0
+            ? hours
+            : 0;
     }
 }
