@@ -3,13 +3,11 @@
     <h1 id="page-title" tabindex="-1">{{ t.title }}</h1>
 
     <p v-if="isLoading" role="status" class="notice">Gegevens laden...</p>
-    <p v-if="errorMessage" role="alert" class="notice error-message">{{ errorMessage }}</p>
-    <p v-if="successMessage" role="status" class="notice success-message">{{ successMessage }}</p>
 
     <form v-if="!isLoading && profile" class="profile-form" @submit.prevent="saveProfile">
       <section class="form-section personal-section" aria-labelledby="personal-heading">
-        <h2 id="personal-heading">{{ t.personalDetails }}</h2>
-        <p id="read-only-note" class="section-note">{{ t.readOnlyNote }}</p>
+        <h2 id="personal-heading" tabindex="0" aria-describedby="read-only-note">{{ t.personalDetails }}</h2>
+        <p id="read-only-note" class="section-note" tabindex="0">{{ t.readOnlyNote }}</p>
         <div class="field-grid">
           <label class="field" for="profile-first-name">
             <span>{{ t.firstName }} *</span>
@@ -35,7 +33,7 @@
         <div class="field-grid">
           <label class="field" for="profile-phone">
             <span>{{ t.phone }} *</span>
-            <input id="profile-phone" :value="profile.phone" type="tel" autocomplete="tel" maxlength="15" aria-describedby="phone-help" required @input="updatePhone" />
+            <input id="profile-phone" :value="profile.phone" type="tel" autocomplete="tel" minlength="8" maxlength="15" aria-describedby="phone-help" required @input="updatePhone" />
             <span id="phone-help" class="field-help">{{ t.phoneHelp }}</span>
           </label>
           <label class="field" for="profile-email">
@@ -94,13 +92,17 @@
             {{ isSaving ? t.saving : t.save }}
           </button>
         </div>
+        <p ref="errorNotice" v-show="errorMessage && profile" tabindex="-1" role="alert" aria-live="assertive" aria-atomic="true" class="notice error-message">{{ errorMessage }}</p>
+        <p ref="successNotice" v-show="successMessage" tabindex="-1" aria-live="polite" aria-atomic="true" class="notice success-message">{{ successMessage }}</p>
       </div>
     </form>
+
+    <p ref="loadErrorNotice" v-show="errorMessage && !profile" tabindex="-1" role="alert" aria-live="assertive" aria-atomic="true" class="notice error-message">{{ errorMessage }}</p>
   </main>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import t from '@/features/patientProfile/nl.json'
 import { getHealthInsurers, getPatientProfile, updatePatientProfile } from '@/services/patientProfile'
 
@@ -111,6 +113,14 @@ const isLoading = ref(true)
 const isSaving = ref(false)
 const errorMessage = ref('')
 const successMessage = ref('')
+const errorNotice = ref(null)
+const successNotice = ref(null)
+const loadErrorNotice = ref(null)
+
+async function focusFeedbackNotice(notice) {
+  await nextTick()
+  notice.value?.focus()
+}
 
 function copyProfile(value) {
   return {
@@ -183,6 +193,7 @@ async function saveProfile() {
   if (phoneDigitCount < 8 || phoneDigitCount > 15) {
     errorMessage.value = t.invalidPhone
     successMessage.value = ''
+    await focusFeedbackNotice(errorNotice)
     return
   }
 
@@ -206,6 +217,7 @@ async function saveProfile() {
     profile.value = copyProfile(updated)
     savedProfile.value = copyProfile(updated)
     successMessage.value = t.success
+    await focusFeedbackNotice(successNotice)
   } catch (error) {
     const fieldErrors = error.response?.data?.errors
     const phoneHasError = fieldErrors && Object.keys(fieldErrors)
@@ -214,6 +226,7 @@ async function saveProfile() {
     if (error.response?.status === 409) errorMessage.value = t.emailConflict
     else if (phoneHasError) errorMessage.value = t.invalidPhone
     else errorMessage.value = error.response?.data?.message || t.saveError
+    await focusFeedbackNotice(errorNotice)
   } finally {
     isSaving.value = false
   }
@@ -226,7 +239,12 @@ function cancelChanges() {
   successMessage.value = ''
 }
 
-onMounted(loadProfile)
+onMounted(async () => {
+  await loadProfile()
+  if (errorMessage.value && !profile.value) {
+    await focusFeedbackNotice(loadErrorNotice)
+  }
+})
 </script>
 
 <style scoped>
@@ -245,6 +263,7 @@ h1:focus-visible, input:focus-visible, select:focus-visible, button:focus-visibl
   outline: 3px solid #0876d1;
   outline-offset: 3px;
 }
+.personal-section h2:focus-visible, .section-note:focus-visible { outline: 3px solid #0876d1; outline-offset: 3px; }
 .profile-form { overflow: hidden; border: 1px solid #aebed2; border-radius: 9px; background: #fff; }
 .form-section { padding: 16px 18px; }
 .form-section + .form-section { border-top: 1px solid #d5deea; }
@@ -266,6 +285,7 @@ h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 700; }
 .button-primary { background: #153b70; color: #fff; }
 .button-secondary { background: #fff; color: #153b70; }
 .notice { width: min(1120px, 100%); margin: 0 auto 12px; padding: 12px 14px; border-radius: 8px; background: #fff; }
+.form-footer .notice { width: 100%; margin: 12px 0 0; }
 .error-message { border: 1px solid #8b1e1e; color: #741b1b; }
 .success-message { border: 1px solid #256b43; color: #155d36; }
 @media (max-width: 640px) {
