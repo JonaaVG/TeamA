@@ -102,6 +102,17 @@ const routes = [
     props: (route) => ({ referralTreatmentId: Number(route.params.referralTreatmentId) }),
   },
   {
+  // Specialist books a follow-up directly after a completed appointment
+  path: '/specialist/patienten/:patientId/afspraken/:previousAppointmentId/vervolgafspraak',
+  name: 'specialist-follow-up-scheduling',
+  component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+  meta: { auth: true, roles: ['Specialist'] },
+  props: (route) => ({
+    patientId: Number(route.params.patientId),
+    previousAppointmentId: Number(route.params.previousAppointmentId),
+  }),
+},
+  {
     path: '/admin/locaties',
     name: 'location-management',
     component: () => import('@/views/SystemAdministrator/LocationManagementPage.vue'),

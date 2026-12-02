@@ -64,5 +64,15 @@ namespace GentleHealersApi.Controllers
                 userId, referralTreatmentId, specialistId, weekStart, ct);
             return result is null ? NotFound() : Ok(result);
         }
+
+        /// <summary>Confirm a slot: creates the appointment and marks the referral treatment as scheduled</summary>
+        [HttpPost("{referralTreatmentId:int}/appointments")]
+        public async Task<ActionResult> Book(
+            int referralTreatmentId, [FromBody] CreateAppointmentRequest request, CancellationToken ct)
+        {
+            var userId = User.GetUserIdFromClaims();
+            var result = await _scheduling.BookReferralAppointmentAsync(userId, referralTreatmentId, request, ct);
+            return this.ToActionResult(result);
+        }
     }
 }

@@ -94,5 +94,20 @@
     "nextWeekLabel": "Volgende week bekijken",
     "dayTimesLabel": "Beschikbare tijden op {day}",
     "slotLabel": "{time} op {day}"
+  },
+  "bookedSuccess": "De afspraak is ingepland.",
+  "privacyTitle": "Toegang tot uw patiëntendossier",
+  "privacyText": "Door deze afspraak te bevestigen krijgt de gekozen specialist directe toegang tot uw patiëntendossier.",
+  "privacyConfirm": "Akkoord en inplannen",
+  "errors": {
+    "TooSoon": "Online boeken binnen de minimale grens is niet mogelijk.",
+    "SlotTaken": "Dit tijdslot is zojuist door iemand anders geboekt. Kies een ander tijdslot.",
+    "PatientBusy": "U heeft al een afspraak op dit tijdstip.",
+    "ReferralNotOpen": "Deze doorverwijzing is al ingepland.",
+    "ReferralExpired": "Deze doorverwijzing is verlopen.",
+    "OutsideOpeningHours": "Dit tijdslot valt buiten de openingstijden.",
+    "SpecialistUnavailable": "De specialist is op dit tijdstip niet beschikbaar.",
+    "SourceAppointmentNotCompleted": "Een vervolgafspraak kan pas na een afgeronde afspraak.",
+    "Unknown": "Het inplannen is niet gelukt. Probeer het opnieuw."
   }
 }

@@ -16,4 +16,18 @@ public interface IAppointmentSchedulingService
     /// </summary>
     Task<WeekScheduleDto?> GetWeekScheduleAsync(
         int userId, int referralTreatmentId, int specialistId, DateTime? weekStart, CancellationToken ct);
+
+    // Add to IAppointmentSchedulingService
+Task<BookingResult> BookReferralAppointmentAsync(
+    int userId, int referralTreatmentId, CreateAppointmentRequest request, CancellationToken ct);
+
+Task<FollowUpContextDto?> GetFollowUpContextAsync(
+    int userId, int patientId, int previousAppointmentId, CancellationToken ct);
+
+Task<WeekScheduleDto?> GetFollowUpWeekScheduleAsync(
+    int userId, int patientId, int previousAppointmentId, int treatmentCodeId,
+    DateTime? weekStart, CancellationToken ct);
+
+Task<BookingResult> BookFollowUpAppointmentAsync(
+    int userId, CreateFollowUpAppointmentRequest request, CancellationToken ct);
 }
