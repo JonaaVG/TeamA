@@ -56,6 +56,7 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IPatientRegistrationService, PatientRegistrationService>();
 builder.Services.AddScoped<IPatientPracticeImportService, PatientPracticeImportService>();
 builder.Services.AddScoped<ISpecialtyService, SpecialtyService>();
+builder.Services.AddScoped<IGeneralPractitionerPracticeService, GeneralPractitionerPracticeService>();
 builder.Services.AddScoped<ITreatmentCodeService, TreatmentCodeService>();
 builder.Services.AddScoped<IReferralService, ReferralService>();
 builder.Services.AddScoped<ReferralBookingService>();

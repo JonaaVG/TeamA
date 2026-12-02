@@ -137,6 +137,7 @@ const roleMenuSections = computed(() => {
       {
         label: 'Gebruikersbeheer',
         items: [
+          { label: 'Account aanmaken', to: '/beheer/accounts/aanmaken' },
           { label: 'Rollen en rechten', to: '/rol/management' },
           { label: patientPracticeImportText.title, to: '/beheer/praktijk-patienten/importeren' },
         ],

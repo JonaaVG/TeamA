@@ -7,6 +7,9 @@ namespace GentleHealersApi.Services.Interfaces
         /// <summary>Retrieves all roles ordered by name.</summary>
         /// <returns>The available roles.</returns>
         Task<List<RoleDto>> GetAllRolesAsync();
+        /// <summary>Returns only roles that may be selected when creating a staff account.</summary>
+        /// <returns>SystemAdministrator, GeneralPractitioner, Specialist, Nurse, and AdministrativeStaff roles present in the database.</returns>
+        Task<List<RoleDto>> GetAccountCreationRolesAsync();
         /// <summary>Retrieves users with their assigned role and account status.</summary>
         /// <returns>The users shown on the role-management page.</returns>
         Task<List<UserRoleDto>> GetAllUsersAsync();

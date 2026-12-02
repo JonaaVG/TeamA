@@ -45,6 +45,42 @@ namespace GentleHealersApi.Services
             return roles;
         }
 
+        /// <summary>Loads the role choices allowed for staff-account creation.</summary>
+        public async Task<List<RoleDto>> GetAccountCreationRolesAsync()
+        {
+            var roles = new List<RoleDto>();
+
+            await using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync();
+
+            const string sql = """
+                SELECT RoleId, Name
+                FROM dbo.Role
+                WHERE Name IN (
+                    N'SystemAdministrator',
+                    N'GeneralPractitioner',
+                    N'Specialist',
+                    N'Nurse',
+                    N'AdministrativeStaff'
+                )
+                ORDER BY Name;
+                """;
+
+            await using var command = new SqlCommand(sql, connection);
+            await using var reader = await command.ExecuteReaderAsync();
+
+            while (await reader.ReadAsync())
+            {
+                roles.Add(new RoleDto
+                {
+                    RoleId = reader.GetInt32(0),
+                    Name = reader.GetString(1)
+                });
+            }
+
+            return roles;
+        }
+
         /// <summary>Loads users with their assigned role and account status.</summary>
         /// <returns>A user list ordered by last name and first name.</returns>
         public async Task<List<UserRoleDto>> GetAllUsersAsync()

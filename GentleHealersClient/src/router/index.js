@@ -100,6 +100,15 @@ const routes = [
     }
   },
   {
+    path: '/beheer/accounts/aanmaken',
+    name: 'account-management',
+    component: () => import('../views/Systemadministrator/AccountManagementPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['SystemAdministrator'],
+    }
+  },
+  {
     path: '/beheer/praktijk-patienten/importeren',
     name: 'patient-practice-import',
     component: () => import('../views/Systemadministrator/PatientPracticeImportPage.vue'),
