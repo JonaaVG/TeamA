@@ -45,7 +45,15 @@ namespace GentleHealersApi.Controllers
             int userId,
             [FromBody] RoleDto request)
         {
-            bool changed = await _roleService.ChangeRoleAsync(userId, request.RoleId);
+            bool changed;
+            try
+            {
+                changed = await _roleService.ChangeRoleAsync(userId, request.RoleId);
+            }
+            catch (InvalidOperationException exception)
+            {
+                return Conflict(exception.Message);
+            }
 
             if (!changed)
             {
