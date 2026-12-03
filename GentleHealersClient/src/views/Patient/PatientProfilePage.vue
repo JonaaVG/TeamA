@@ -33,24 +33,24 @@
         <div class="field-grid">
           <label class="field" for="profile-phone">
             <span>{{ t.phone }} *</span>
-            <input id="profile-phone" :value="profile.phone" type="tel" autocomplete="tel" minlength="8" maxlength="15" aria-describedby="phone-help" required @input="updatePhone" />
+            <input id="profile-phone" :value="profile.phone" type="tel" autocomplete="tel" minlength="8" maxlength="30" aria-describedby="phone-help" required @input="updatePhone" />
             <span id="phone-help" class="field-help">{{ t.phoneHelp }}</span>
           </label>
           <label class="field" for="profile-email">
             <span>{{ t.email }} *</span>
-            <input id="profile-email" v-model.trim="profile.email" type="email" autocomplete="email" required />
+            <input id="profile-email" v-model.trim="profile.email" type="email" autocomplete="email" maxlength="256" required />
           </label>
           <label class="field" for="profile-city">
             <span>{{ t.city }} *</span>
-            <input id="profile-city" v-model.trim="profile.city" type="text" autocomplete="address-level2" required />
+            <input id="profile-city" v-model.trim="profile.city" type="text" autocomplete="address-level2" maxlength="100" required />
           </label>
           <label class="field" for="profile-postal-code">
             <span>{{ t.postalCode }} *</span>
-            <input id="profile-postal-code" v-model.trim="profile.postalCode" type="text" autocomplete="postal-code" required />
+            <input id="profile-postal-code" v-model.trim="profile.postalCode" type="text" autocomplete="postal-code" maxlength="7" pattern="[1-9][0-9]{3} ?[A-Za-z]{2}" required />
           </label>
           <label class="field" for="profile-street">
             <span>{{ t.street }} *</span>
-            <input id="profile-street" v-model.trim="profile.street" type="text" autocomplete="address-line1" required />
+            <input id="profile-street" v-model.trim="profile.street" type="text" autocomplete="address-line1" maxlength="150" required />
           </label>
           <label class="field" for="profile-house-number">
             <span>{{ t.houseNumber }} *</span>
@@ -58,7 +58,7 @@
           </label>
           <label class="field" for="profile-house-number-addition">
             <span>{{ t.houseNumberAddition }}</span>
-            <input id="profile-house-number-addition" v-model.trim="profile.houseNumberAddition" type="text" />
+            <input id="profile-house-number-addition" v-model.trim="profile.houseNumberAddition" type="text" maxlength="10" />
           </label>
         </div>
       </section>
@@ -68,7 +68,7 @@
         <div class="field-grid">
           <label class="field" for="profile-policy-number">
             <span>{{ t.policyNumber }} *</span>
-            <input id="profile-policy-number" v-model.trim="profile.policyNumber" type="text" required />
+            <input id="profile-policy-number" v-model.trim="profile.policyNumber" type="text" maxlength="50" required />
           </label>
         </div>
       </section>
@@ -118,7 +118,7 @@ function copyProfile(value) {
     lastName: value.lastName,
     email: value.email,
     street: value.street,
-    houseNumber: value.houseNumber,
+    houseNumber: value.houseNumber ?? '',
     houseNumberAddition: value.houseNumberAddition ?? '',
     postalCode: value.postalCode,
     city: value.city,
@@ -190,7 +190,7 @@ async function saveProfile() {
       lastName: profile.value.lastName,
       email: profile.value.email,
       street: profile.value.street,
-      houseNumber: profile.value.houseNumber,
+      houseNumber: profile.value.houseNumber === '' ? null : Number(profile.value.houseNumber),
       houseNumberAddition: profile.value.houseNumberAddition || null,
       postalCode: profile.value.postalCode,
       city: profile.value.city,
