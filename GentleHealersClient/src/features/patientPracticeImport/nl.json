@@ -4,13 +4,13 @@
   "fileLabel": "Importbestand",
   "filePlaceholder": "Nog geen bestand gekozen",
   "chooseFile": "Bestand kiezen",
-  "fileHelp": "Excel: één tabblad met alle gegevens, of aparte tabbladen voor praktijk en patiënten. Bij één tabblad staan praktijkgegevens alleen op de eerste patiëntregel. CSV bevat alle gegevens in één bestand. (.xlsx, .xls of .csv; max. 10 MB)",
+  "newFileSelectedAnnouncement": "Nieuw bestand geselecteerd: {filename}. De vorige foutmeldingen zijn beëindigd.",
+  "fileHelp": "Verplicht: praktijknaam, praktijk e-mailadres, praktijkadres, praktijk postcode, praktijk plaats en praktijk telefoonnummer. Per patiënt: voornaam, achternaam, geboortedatum, BSN, e-mailadres, telefoonnummer, adres, postcode en woonplaats. Excel: één tabblad met alle gegevens of aparte tabbladen voor praktijk en patiënten. CSV bevat alle gegevens in één bestand. (.xlsx, .xls of .csv; max. 10 MB)",
   "importButton": "Importeren en accounts aanmaken",
   "importing": "Importeren...",
   "successTitle": "Import afgerond",
   "importedCount": "Aangemaakte patiëntaccounts",
   "sentCount": "Uitnodigingsmails verstuurd",
-  "failedCount": "Uitnodigingsmails niet verstuurd",
   "genericError": "De import kon niet worden uitgevoerd. Controleer de verbinding en probeer het opnieuw.",
   "validationError": "De import is niet uitgevoerd. Pas de genoemde velden in het bestand aan en probeer het opnieuw.",
   "fileRequired": "Kies eerst een Excel- of CSV-bestand.",
@@ -18,6 +18,5 @@
   "emptyFile": "Het gekozen bestand is leeg.",
   "fileTooLarge": "Het bestand mag maximaal 10 MB groot zijn.",
   "expiredSession": "Je sessie is verlopen. Log opnieuw in als systeembeheerder.",
-  "forbidden": "Alleen een systeembeheerder mag praktijken en patiëntaccounts importeren.",
-  "sessionStorageWarning": "De accounts zijn aangemaakt. Niet alle uitnodigingsmails zijn verzonden; controleer de e-mailserver en verstuur de uitnodigingen opnieuw."
+  "forbidden": "Alleen een systeembeheerder mag praktijken en patiëntaccounts importeren."
 }

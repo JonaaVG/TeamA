@@ -58,7 +58,7 @@
         </div>
       </section>
 
-      <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ successAnnouncement }}</p>
+      <p class="visually-hidden" role="status" aria-live="assertive" aria-atomic="true">{{ screenReaderAnnouncement }}</p>
 
       <section v-if="importResult" class="result-card" aria-labelledby="result-heading">
         <div class="section-heading">
@@ -69,9 +69,7 @@
         <dl id="result-counts" class="summary-grid result-grid">
           <div><dt>{{ text.importedCount }}</dt><dd>{{ importResult.importedCount }}</dd></div>
           <div><dt>{{ text.sentCount }}</dt><dd>{{ importResult.invitationEmailsSent }}</dd></div>
-          <div><dt>{{ text.failedCount }}</dt><dd>{{ importResult.invitationEmailsFailed }}</dd></div>
         </dl>
-        <p v-if="importResult.invitationEmailsFailed > 0" class="warning-message">{{ text.sessionStorageWarning }}</p>
       </section>
 
     </main>
@@ -96,7 +94,7 @@ const isLoading = ref(false)
 const action = ref('')
 const feedback = ref(null)
 const errorMessage = ref('')
-const successAnnouncement = ref('')
+const screenReaderAnnouncement = ref('')
 const fileInput = ref(null)
 
 const fileError = computed(() => selectedFile.value ? validatePatientPracticeImportFile(selectedFile.value) : '')
@@ -107,7 +105,9 @@ function selectFile(event) {
   importResult.value = null
   validationErrors.value = []
   errorMessage.value = fileError.value
-  successAnnouncement.value = ''
+  screenReaderAnnouncement.value = selectedFile.value
+    ? text.newFileSelectedAnnouncement.replace('{filename}', selectedFile.value.name)
+    : ''
   event.target.value = ''
 }
 
@@ -119,20 +119,18 @@ async function importFile() {
   errorMessage.value = validatePatientPracticeImportFile(selectedFile.value)
   importResult.value = null
   validationErrors.value = []
-  successAnnouncement.value = ''
+  screenReaderAnnouncement.value = ''
   if (errorMessage.value) return
 
   action.value = 'import'
   isLoading.value = true
   try {
     importResult.value = await importPatientPractice(selectedFile.value)
-    successAnnouncement.value = [
+    screenReaderAnnouncement.value = [
       text.successTitle,
       importResult.value.message,
       `${text.importedCount}: ${importResult.value.importedCount}`,
       `${text.sentCount}: ${importResult.value.invitationEmailsSent}`,
-      `${text.failedCount}: ${importResult.value.invitationEmailsFailed}`,
-      importResult.value.invitationEmailsFailed > 0 ? text.sessionStorageWarning : '',
     ].filter(Boolean).join('. ')
   } catch (error) {
     const errors = error.response?.data?.errors
@@ -207,7 +205,6 @@ th { background: #f3f7fb; }
 .result-card { border-color: #9ac9ac; }
 .result-card:focus { outline: 3px solid #0876d1; outline-offset: 3px; }
 .result-card .section-heading { color: #155d36; }
-.warning-message { border-left: 4px solid #b26a00; padding: 8px 12px; color: #6b4300; background: #fff9e9; }
 .error-card { display: flex; align-items: flex-start; gap: 10px; border-color: #b42318; }
 .error-card p { margin: 0; }
 .error-card:focus { outline: 3px solid #b42318; outline-offset: 3px; }

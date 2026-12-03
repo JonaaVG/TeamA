@@ -13,7 +13,7 @@ internal sealed class PatientPracticeImportFileReader
     private static readonly string[] PracticeColumns =
         ["practiceName", "practiceEmail", "practiceAddress", "practicePostalCode", "practiceCity", "practicePhone"];
     private static readonly string[] PatientColumns =
-        ["firstName", "lastName", "dateOfBirth", "bsn", "email", "phone", "address", "postalCode", "city", "insurer", "policyNumber"];
+        ["firstName", "lastName", "dateOfBirth", "bsn", "email", "phone", "address", "postalCode", "city"];
     private static readonly string[] AllColumns = [.. PracticeColumns, .. PatientColumns];
     private static readonly Dictionary<string, string> Headers = CreateHeaders();
 
@@ -149,7 +149,7 @@ internal sealed class PatientPracticeImportFileReader
                 rowNumber,
                 Value("firstName"), Value("lastName"), ReadDate(reader.GetValue(columns["dateOfBirth"])),
                 Digits(Value("bsn")), Value("email"), Value("phone"), Value("address"),
-                NormalizePostalCode(Value("postalCode")), Value("city"), Value("insurer"), Value("policyNumber")));
+                NormalizePostalCode(Value("postalCode")), Value("city")));
         }
     }
 
@@ -200,7 +200,7 @@ internal sealed class PatientPracticeImportFileReader
     private static PatientPracticeImportException MissingColumnsMessage(string detail) => new(
         $"De benodigde kolommen ontbreken of zijn onvolledig. {detail} " +
         "Praktijk: Praktijknaam, Praktijk e-mailadres, Praktijkadres, Praktijk postcode, Praktijk plaats, Praktijk telefoonnummer. " +
-        "Patiënten: Voornaam, Achternaam, Geboortedatum, BSN, E-mailadres, Telefoonnummer, Adres, Postcode, Woonplaats, Zorgverzekeraar en Polisnummer.");
+        "Patiënten: Voornaam, Achternaam, Geboortedatum, BSN, E-mailadres, Telefoonnummer, Adres, Postcode en Woonplaats.");
 
     private static Dictionary<string, string> CreateHeaders()
     {
@@ -225,8 +225,6 @@ internal sealed class PatientPracticeImportFileReader
         Add("address", "Adres", "Straat en huisnummer", "Address");
         Add("postalCode", "Postcode", "PostalCode");
         Add("city", "Woonplaats", "Plaats", "City");
-        Add("insurer", "Zorgverzekeraar", "Insurer");
-        Add("policyNumber", "Polisnummer", "PolicyNumber");
         return headers;
     }
 }
