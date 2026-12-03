@@ -1,11 +1,10 @@
 <template>
   <main class="account-page">
     <div class="account-content">
-      <h1 id="page-title" tabindex="-1">{{ text.title }}</h1>
-      <p class="introduction">{{ text.introduction }}</p>
+      <h1 id="page-title" ref="pageTitle" tabindex="-1" aria-describedby="page-introduction">{{ text.title }}</h1>
+      <p id="page-introduction" class="introduction" tabindex="0">{{ text.introduction }}</p>
 
-      <section class="account-card" aria-labelledby="form-heading" :aria-busy="isLoading || isSubmitting">
-        <h2 id="form-heading">{{ text.title }}</h2>
+      <section class="account-card" aria-labelledby="page-title" :aria-busy="isLoading || isSubmitting">
 
         <p v-if="loadError" ref="feedback" class="feedback error" role="alert" tabindex="-1" aria-live="assertive">
           {{ loadError }}
@@ -13,9 +12,9 @@
         <p v-else-if="errorMessage" ref="feedback" class="feedback error" role="alert" tabindex="-1" aria-live="assertive">
           {{ errorMessage }}
         </p>
-        <p v-else-if="successMessage" ref="feedback" class="feedback success" tabindex="-1" aria-live="polite" aria-atomic="true">
+        <StatusMessage variant="success" :empty="!successMessage">
           {{ successMessage }}
-        </p>
+        </StatusMessage>
 
         <form class="account-form" @submit.prevent="createAccount">
           <div class="field-grid">
@@ -55,39 +54,42 @@
                 maxlength="255"
                 required
                 :disabled="isLoading || isSubmitting || Boolean(loadError)"
+                @keydown.enter="focusRoleWhenUnselected"
               />
             </label>
 
             <label class="field" for="account-role">
               <span>{{ text.role }} *</span>
-              <select
+              <AccessibleSelect
                 id="account-role"
-                v-model="form.roleName"
+                ref="roleSelect"
+                :model-value="form.roleName"
+                :options="roleOptions"
+                :placeholder="text.chooseRole"
+                described-by="role-help"
                 required
                 :disabled="isLoading || isSubmitting || Boolean(loadError)"
-                @change="clearMessages"
-              >
-                <option disabled value="">{{ text.chooseRole }}</option>
-                <option v-for="role in roles" :key="role.roleId" :value="role.name">
-                  {{ roleLabel(role.name) }}
-                </option>
-              </select>
+                @update:model-value="selectRole"
+                @tab-commit="focusNextRoleField"
+              />
+              <span id="role-help" class="field-help">{{ text.dropdownKeyboardHelp }}</span>
             </label>
 
             <label v-if="form.roleName === 'Specialist'" class="field" for="account-specialty">
               <span>{{ text.specialty }} *</span>
-              <select
+              <AccessibleSelect
                 id="account-specialty"
-                v-model.number="form.specialtyId"
+                ref="specialtySelect"
+                :model-value="form.specialtyId"
+                :options="specialtyOptions"
+                :placeholder="text.chooseSpecialty"
+                described-by="specialty-help"
                 required
                 :disabled="isLoading || isSubmitting || specialties.length === 0 || Boolean(loadError)"
-                @change="clearMessages"
-              >
-                <option disabled :value="null">{{ text.chooseSpecialty }}</option>
-                <option v-for="specialty in specialties" :key="specialty.specialtyId" :value="specialty.specialtyId">
-                  {{ specialty.name }}
-                </option>
-              </select>
+                @update:model-value="selectSpecialty"
+                @tab-commit="focusSubmitButton"
+              />
+              <span id="specialty-help" class="field-help">{{ text.dropdownKeyboardHelp }}</span>
               <span v-if="specialties.length === 0 && !isLoading" class="field-help">
                 {{ text.specialtyUnavailable }}
               </span>
@@ -95,18 +97,19 @@
 
             <label v-if="form.roleName === 'GeneralPractitioner'" class="field" for="account-practice">
               <span>{{ text.practice }} *</span>
-              <select
+              <AccessibleSelect
                 id="account-practice"
-                v-model.number="form.practiceId"
+                ref="practiceSelect"
+                :model-value="form.practiceId"
+                :options="practiceOptions"
+                :placeholder="text.choosePractice"
+                described-by="practice-help"
                 required
                 :disabled="isLoading || isSubmitting || practices.length === 0 || Boolean(loadError)"
-                @change="clearMessages"
-              >
-                <option disabled :value="null">{{ text.choosePractice }}</option>
-                <option v-for="practice in practices" :key="practice.practiceId" :value="practice.practiceId">
-                  {{ practice.practiceName }}
-                </option>
-              </select>
+                @update:model-value="selectPractice"
+                @tab-commit="focusSubmitButton"
+              />
+              <span id="practice-help" class="field-help">{{ text.dropdownKeyboardHelp }}</span>
               <span v-if="practices.length === 0 && !isLoading" class="field-help">
                 {{ text.practiceUnavailable }}
               </span>
@@ -116,6 +119,7 @@
           <div class="form-footer">
             <p class="required-note">{{ text.requiredFields }}</p>
             <button
+              ref="submitButton"
               class="primary-button"
               type="submit"
               :disabled="isLoading || isSubmitting || Boolean(loadError) || !roles.length"
@@ -130,9 +134,11 @@
 </template>
 
 <script setup>
-import { onMounted, nextTick, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, nextTick, reactive, ref } from 'vue'
 import api from '@/services/api'
 import text from '@/features/accountManagement/nl.json'
+import StatusMessage from '@/components/StatusMessage.vue'
+import AccessibleSelect from '@/components/AccessibleSelect.vue'
 
 const roles = ref([])
 const specialties = ref([])
@@ -143,6 +149,12 @@ const loadError = ref('')
 const errorMessage = ref('')
 const successMessage = ref('')
 const feedback = ref(null)
+const pageTitle = ref(null)
+const roleSelect = ref(null)
+const specialtySelect = ref(null)
+const practiceSelect = ref(null)
+const submitButton = ref(null)
+let pageTitleFocusTimer
 
 const emptyForm = () => ({
   firstName: '',
@@ -154,6 +166,18 @@ const emptyForm = () => ({
 })
 
 const form = reactive(emptyForm())
+const roleOptions = computed(() => roles.value.map((role) => ({
+  value: role.name,
+  label: roleLabel(role.name),
+})))
+const specialtyOptions = computed(() => specialties.value.map((specialty) => ({
+  value: specialty.specialtyId,
+  label: specialty.name,
+})))
+const practiceOptions = computed(() => practices.value.map((practice) => ({
+  value: practice.practiceId,
+  label: practice.practiceName,
+})))
 
 function roleLabel(roleName) {
   const labels = {
@@ -174,12 +198,46 @@ function clearMessages() {
   if (form.roleName !== 'GeneralPractitioner') form.practiceId = null
 }
 
+function selectRole(roleName) {
+  form.roleName = roleName
+  clearMessages()
+}
+
+function selectSpecialty(specialtyId) {
+  form.specialtyId = Number(specialtyId)
+  clearMessages()
+}
+
+function selectPractice(practiceId) {
+  form.practiceId = Number(practiceId)
+  clearMessages()
+}
+
+async function focusSubmitButton() {
+  await nextTick()
+  submitButton.value?.focus()
+}
+
+async function focusNextRoleField(roleName) {
+  await nextTick()
+  if (roleName === 'Specialist' && specialties.value.length > 0) specialtySelect.value?.focus()
+  else if (roleName === 'GeneralPractitioner' && practices.value.length > 0) practiceSelect.value?.focus()
+  else submitButton.value?.focus()
+}
+
+function focusRoleWhenUnselected(event) {
+  if (form.roleName) return
+  event.preventDefault()
+  roleSelect.value?.focus()
+}
+
 async function focusFeedback() {
   await nextTick()
   feedback.value?.focus()
 }
 
 onMounted(async () => {
+  pageTitleFocusTimer = window.setTimeout(() => pageTitle.value?.focus(), 100)
   try {
     const [rolesResponse, specialtiesResponse, practicesResponse] = await Promise.all([
       api.get('/admin/accounts/roles'),
@@ -201,8 +259,17 @@ onMounted(async () => {
   }
 })
 
+onUnmounted(() => window.clearTimeout(pageTitleFocusTimer))
+
 async function createAccount() {
   clearMessages()
+
+  if (!form.roleName) {
+    errorMessage.value = text.roleRequired
+    await nextTick()
+    roleSelect.value?.focus()
+    return
+  }
 
   if (form.roleName === 'Specialist' && !form.specialtyId) {
     errorMessage.value = text.specialtyRequired
