@@ -3,19 +3,29 @@ using GentleHealersApi.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using GentleHealersApi.DTOs.Appointment;
 using GentleHealersApi.Extensions;
+using GentleHealersApi.DTOs;
 
 namespace GentleHealersApi.Controllers
 {
     [ApiController]
-    [Authorize(Roles = "Patient")]
+    [Authorize(Roles = "Patient, Specialist")]
     [Route("api/referral-treatments")]
     public class AppointmentSchedulingController : ControllerBase
     {
         private readonly IAppointmentSchedulingService _scheduling;
-
-        public AppointmentSchedulingController(IAppointmentSchedulingService scheduling)
+        private readonly IEmailService _emailService;
+        private readonly IConfiguration _configuration;
+        private readonly ILogger<AppointmentSchedulingController> _logger;
+        public AppointmentSchedulingController(
+    IAppointmentSchedulingService scheduling,
+    IEmailService emailService,
+    IConfiguration configuration,
+    ILogger<AppointmentSchedulingController> logger)
         {
             _scheduling = scheduling;
+            _emailService = emailService;
+            _configuration = configuration;
+            _logger = logger;
         }
 
         /// <summary>Referral info, required duration and list of specialists</summary>
@@ -72,7 +82,38 @@ namespace GentleHealersApi.Controllers
         {
             var userId = User.GetUserIdFromClaims();
             var result = await _scheduling.BookReferralAppointmentAsync(userId, referralTreatmentId, request, ct);
+
+            if (result.Status == BookingStatus.Created && result.Appointment is not null)
+            {
+                await SendConfirmationMailAsync(userId, result.Appointment.AppointmentId);
+            }
             return this.ToActionResult(result);
+        }
+
+        private async Task SendConfirmationMailAsync(int userId, int appointmentId)
+        {
+            try
+            {
+                // CancellationToken.None: the booking is committed, so the mail should still go out
+                // when the client disconnects
+                var mail = await _scheduling.GetConfirmationMailAsync(userId, appointmentId, CancellationToken.None);
+                if (mail is null) return;
+
+                var portalBaseUrl = _configuration["AppSettings:PortalBaseUrl"];
+
+                await _emailService.SendAsync(new EmailRequest(
+                    EmailType.AppointmentConfirmation,
+                    mail.Email,
+                    mail.FirstName,
+                    $"{portalBaseUrl}/patient/{mail.PatientId}/afspraken",
+                    "Patient",
+                    Appointment: mail.Details));
+            }
+            catch (Exception ex)
+            {
+                // A failing mail must never turn a successful booking into an error
+                _logger.LogError(ex, "Failed to send confirmation email for appointment {AppointmentId}", appointmentId);
+            }
         }
     }
 }

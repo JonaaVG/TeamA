@@ -111,17 +111,16 @@ namespace GentleHealersApi.Controllers
         /// </summary>
         /// <param name="patientId">The ID of the patient.</param>
         /// <returns>A list of referral treatments that can still be scheduled.</returns>
-        [Authorize(Roles = "Patient,AdministrativeStaff")]
-        [HttpGet("patient/{patientId}/referrals")]
+        [Authorize(Roles = "Patient")]
+        [HttpGet("patient/referrals")]
         [ProducesResponseType(typeof(List<ReferralOverviewDto>), StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetPatientReferrals([FromRoute] int patientId)
+        public async Task<IActionResult> GetPatientReferrals()
         {
             try
             {
                 var userId = User.GetUserIdFromClaims();
-                var isStaff = User.IsInRole("AdministrativeStaff");
 
-                var result = await _referralService.GetOpenReferralsAsync(patientId, userId, isStaff);
+                var result = await _referralService.GetOpenReferralsAsync(userId);
                 return Ok(result);
             }
             catch (UnauthorizedAccessException) { return Forbid(); }

@@ -2,6 +2,7 @@ using GentleHealersApi.DTOs.GoogleCalendar;
 using GentleHealersApi.DTOs.Appointment;
 using GentleHealersApi.Services.Interfaces;
 using Microsoft.Data.SqlClient;
+using GentleHealersApi.DTOs;
 using System.Data;
 
 namespace GentleHealersApi.Services.Appointment;
@@ -17,10 +18,11 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
     private readonly ISqlConnectionFactory _connectionFactory;
     private readonly IGoogleCalendarService _googleCalendar;
 
+
     public AppointmentSchedulingService(ISqlConnectionFactory db, IGoogleCalendarService googleCalendar)
     {
         _connectionFactory = db;
-        _googleCalendar = googleCalendar;
+        _googleCalendar = googleCalendar;;
     }
 
     private sealed record ReferralTreatmentInfo(
@@ -35,7 +37,7 @@ private sealed record FollowUpBase(
 private sealed record TreatmentCodeRow(int TreatmentCodeId, int DurationQuarters);
 
 private sealed record BookingData(
-    int PatientId, SpecialistRow Specialist, int LocationId, string DepartmentName,
+    int PatientId, SpecialistRow Specialist, int LocationId, int SpecialtyId,
     int TreatmentCodeId, int DurationQuarters, int? ReferralTreatmentId,
     int? PreviousAppointmentId, DateTime Start);
 
@@ -164,9 +166,9 @@ public async Task<BookingResult> BookReferralAppointmentAsync(
     if (specialist is null) return new(BookingStatus.NotFound);
 
     var data = new BookingData(
-        info.PatientId, specialist, info.LocationId, info.SpecialtyName,
-        info.TreatmentCodeId, info.DurationQuarters, referralTreatmentId,
-        PreviousAppointmentId: null, ToLocal(req.StartTime));
+        info.PatientId, specialist, info.LocationId, info.SpecialtyId,
+    info.TreatmentCodeId, info.DurationQuarters, referralTreatmentId,
+    PreviousAppointmentId: null, ToLocal(req.StartTime));
 
     return await BookAsync(connection, userId, data, applyBookingNotice: true,
         onCreated: async (conn, tx, _) =>
@@ -206,7 +208,7 @@ public async Task<BookingResult> BookFollowUpAppointmentAsync(
     if (code is null) return new(BookingStatus.InvalidTreatmentCode);
 
     var data = new BookingData(
-        req.PatientId, fu.Specialist, fu.LocationId, fu.SpecialtyName,
+        req.PatientId, fu.Specialist, fu.LocationId, fu.SpecialtyId,
         code.TreatmentCodeId, code.DurationQuarters, ReferralTreatmentId: null,
         req.PreviousAppointmentId, ToLocal(req.StartTime));
 
@@ -264,12 +266,11 @@ private async Task<BookingResult> BookAsync(
     const string insertSql = @"
 INSERT INTO Appointment
     (ReferralTreatmentId, PatientId, SpecialistId, FollowUpAppointmentId,
-     DepartmentName, StartTime, DurationQuarters, CreatedByUserId)
-
+     SpecialtyId, StartTime, DurationQuarters, CreatedByUserId)
 VALUES
     (@ReferralTreatmentId, @PatientId, @SpecialistId, @FollowUpAppointmentId,
-     @DepartmentName, @StartTime, @DurationQuarters, @CreatedByUserId);
-     SELECT CAST(SCOPE_IDENTITY() AS INT);";
+     @SpecialtyId, @StartTime, @DurationQuarters, @CreatedByUserId);
+SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
     int appointmentId;
     await using (var cmd = new SqlCommand(insertSql, connection, tx))
@@ -278,7 +279,7 @@ VALUES
         cmd.Parameters.AddWithValue("@PatientId", d.PatientId);
         cmd.Parameters.AddWithValue("@SpecialistId", d.Specialist.SpecialistId);
         cmd.Parameters.AddWithValue("@FollowUpAppointmentId", (object?)d.PreviousAppointmentId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@DepartmentName", d.DepartmentName);
+        cmd.Parameters.AddWithValue("@SpecialtyId", d.SpecialtyId);
         cmd.Parameters.AddWithValue("@StartTime", d.Start);
         cmd.Parameters.AddWithValue("@DurationQuarters", d.DurationQuarters);
         cmd.Parameters.AddWithValue("@CreatedByUserId", userId);
@@ -288,12 +289,17 @@ VALUES
     // The initial treatment code goes in AppointmentTreatment (IsExtra = 0);
     // extra codes are added later when the appointment is edited (IsExtra = 1)
     await using (var cmd = new SqlCommand(@"
-INSERT INTO AppointmentTreatment (AppointmentId, TreatmentCodeId, IsExtra, AddedByUserId)
-VALUES (@AppointmentId, @TreatmentCodeId, 0, @UserId);", connection, tx))
+        INSERT INTO AppointmentTreatment (AppointmentId, TreatmentCodeId, IsExtra, AddedByUserId, Note)
+            VALUES (@AppointmentId, @TreatmentCodeId, 0, @UserId, 
+            (SELECT rt.Note
+             FROM dbo.ReferralTreatment rt
+             WHERE rt.ReferralTreatmentId = @ReferralTreatmentId));", connection, tx))
     {
         cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
         cmd.Parameters.AddWithValue("@TreatmentCodeId", d.TreatmentCodeId);
         cmd.Parameters.AddWithValue("@UserId", userId);
+        cmd.Parameters.Add("@ReferralTreatmentId", SqlDbType.Int).Value =
+        (object?)d.ReferralTreatmentId ?? DBNull.Value;
         await cmd.ExecuteNonQueryAsync(ct);
     }
 
@@ -302,8 +308,6 @@ VALUES (@AppointmentId, @TreatmentCodeId, 0, @UserId);", connection, tx))
 
     await tx.CommitAsync(ct);
 
-    // TODO after commit (must not fail the booking): confirmation mail (AC 2.3.4)
-    // and creating the event in the specialist's Google Calendar.
     return new(BookingStatus.Created, new AppointmentCreatedDto(
         appointmentId, d.Start, end, d.Specialist.SpecialistId, d.Specialist.FullName));
 }
@@ -579,5 +583,55 @@ WHERE TreatmentCodeId = @Id AND SpecialtyId = @SpecialtyId AND IsActive = 1;";
 
     await using var reader = await cmd.ExecuteReaderAsync(ct);
     return await reader.ReadAsync(ct) ? new TreatmentCodeRow(reader.GetInt32(0), reader.GetInt32(1)) : null;
+}
+
+public async Task<AppointmentConfirmationMailDto?> GetConfirmationMailAsync(
+    int userId, int appointmentId, CancellationToken ct)
+{
+    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+    // Everything the confirmation mail needs in one query.
+    // The p.UserId filter makes sure a patient can only fetch the mail data of their own appointment.
+    // Adjust the AppUser/Specialist column names if they differ in your schema.
+    const string sql = @"
+SELECT pu.Email, pu.FirstName, a.PatientId, a.StartTime, a.EndTime,
+       s.[Name], l.[Name], l.Street, l.HouseNumber, l.HouseNumberAddition, l.PostalCode, l.City,
+       su.FirstName, su.LastName, tc.PreparationNote
+FROM Appointment a
+JOIN Patient p ON p.PatientId = a.PatientId
+JOIN AppUser pu ON pu.UserId = p.UserId
+JOIN Specialist sp ON sp.SpecialistId = a.SpecialistId
+JOIN AppUser su ON su.UserId = sp.UserId
+JOIN Specialty s ON s.SpecialtyId = a.SpecialtyId
+JOIN [Location] l ON l.LocationId = s.LocationId
+LEFT JOIN AppointmentTreatment apt ON apt.AppointmentId = a.AppointmentId AND apt.IsExtra = 0
+LEFT JOIN TreatmentCode tc ON tc.TreatmentCodeId = apt.TreatmentCodeId
+WHERE a.AppointmentId = @AppointmentId AND p.UserId = @UserId;";
+
+    await using var cmd = new SqlCommand(sql, connection);
+    cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
+    cmd.Parameters.AddWithValue("@UserId", userId);
+
+    await using var r = await cmd.ExecuteReaderAsync(ct);
+    if (!await r.ReadAsync(ct)) return null;
+
+    // Postal code is stored as CHAR(6), show it as "1234 AB"
+    var postalCode = r.GetString(10).Trim();
+    if (postalCode.Length == 6) postalCode = $"{postalCode[..4]} {postalCode[4..]}";
+
+    var address = $"{r.GetString(7)} {r.GetInt32(8)}{(r.IsDBNull(9) ? "" : r.GetString(9))}, " +
+                  $"{postalCode} {r.GetString(11)}";
+
+    var details = new AppointmentMailDetails(
+        Start: r.GetDateTime(3),
+        End: r.GetDateTime(4),
+        SpecialtyName: r.GetString(5),
+        SpecialistName: $"{r.GetString(12)} {r.GetString(13)}",
+        LocationName: r.GetString(6),
+        Address: address,
+        PreparationNote: r.IsDBNull(14) ? null : r.GetString(14));
+
+    return new AppointmentConfirmationMailDto(
+        r.GetInt32(2), r.GetString(0), r.GetString(1), details);
 }
 }

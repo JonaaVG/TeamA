@@ -30,4 +30,6 @@ Task<WeekScheduleDto?> GetFollowUpWeekScheduleAsync(
 
 Task<BookingResult> BookFollowUpAppointmentAsync(
     int userId, CreateFollowUpAppointmentRequest request, CancellationToken ct);
+    Task<AppointmentConfirmationMailDto?> GetConfirmationMailAsync(
+    int userId, int appointmentId, CancellationToken ct);
 }

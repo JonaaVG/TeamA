@@ -79,16 +79,16 @@ const routes = [
     }
   },
   {
-    path: '/patient/:patientId/doorverwijzingen',
+    path: '/patient/doorverwijzingen',
     name: 'referral-overview',
     component: () => import('../views/Patient/PatientReferralOverview.vue'),
     meta: {
       auth: true,
-      roles: ['Patient', 'AdministrativeStaff']
+      roles: ['Patient']
     }
   },
   {
-    path: '/patient/doorverwijzingen',
+    path: '/patient/doorverwijzing',
     name: 'patient-referral-booking',
     component: () => import('../views/Patient/PatientReferralBookingPage.vue'),
     meta: { auth: true, roles: ['Patient'] },

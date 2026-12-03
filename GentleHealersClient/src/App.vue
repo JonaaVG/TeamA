@@ -129,7 +129,6 @@ const profileName = computed(() => {
   // the API includes name claims or provides a current-user endpoint.
   return fullName || claims.value?.email || 'Gebruiker'
 })
-const patientId = computed(() => claims.value?.nameid)
 const roleMenuSections = computed(() => {
   const menus = {
     SystemAdministrator: [
@@ -174,12 +173,7 @@ const roleMenuSections = computed(() => {
     Patient: [
       {
         label: 'Doorverwijzingen',
-        items: [
-          {
-            label: 'Mijn doorverwijzingen',
-            to: { name: 'referral-overview', params: { patientId: patientId.value } },
-          },
-        ],
+        items: [{ label: 'Doorverwijzingen', to: '/patient/doorverwijzingen' }],
       },
     ]
   }

@@ -127,25 +127,17 @@ namespace GentleHealersApi.Services
         /// </summary>
         /// <param name="userId">The user ID of the authenticated patient.</param>
         /// <returns>A list of referral treatments that can still be scheduled.</returns>
-        public async Task<List<ReferralOverviewDto>> GetOpenReferralsAsync(int patientId, int userId, bool isStaff)
-        {
-            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+        /// <summary>
+/// Gets the open referral treatments of a patient that have not expired yet.
+/// </summary>
+/// <param name="userId">The user ID of the authenticated patient (from the claim).</param>
+/// <returns>A list of referral treatments that can still be scheduled.</returns>
+public async Task<List<ReferralOverviewDto>> GetOpenReferralsAsync(int userId)
+{
+    using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
 
-            // A patient may only view their own referrals
-            if (!isStaff)
-            {
-                using var check = new SqlCommand(@"
-            SELECT COUNT(1)
-            FROM dbo.Patient
-            WHERE PatientId = @PatientId AND UserId = @UserId", connection);
-                check.Parameters.AddWithValue("@PatientId", patientId);
-                check.Parameters.AddWithValue("@UserId", userId);
-
-                if ((int)(await check.ExecuteScalarAsync())! == 0)
-                    throw new UnauthorizedAccessException("Deze patiënt is niet van u.");
-            }
-
-            using var cmd = new SqlCommand(@"
+    // The patient is resolved from the user ID, so a user can only ever see their own referrals
+    using var cmd = new SqlCommand(@"
         SELECT
             rt.ReferralTreatmentId,
             r.CreatedAt,
@@ -153,35 +145,36 @@ namespace GentleHealersApi.Services
             tc.Description                      AS TreatmentDescription,
             gpu.FirstName + ' ' + gpu.LastName  AS GeneralPractitionerName,
             r.ExpiresAt
-        FROM dbo.Referral r
+        FROM dbo.Patient p
+        JOIN dbo.Referral r             ON r.PatientId = p.PatientId
         JOIN dbo.ReferralTreatment rt   ON rt.ReferralId = r.ReferralId
         JOIN dbo.TreatmentCode tc       ON tc.TreatmentCodeId = rt.TreatmentCodeId
         JOIN dbo.Specialty s            ON s.SpecialtyId = tc.SpecialtyId
         JOIN dbo.GeneralPractitioner gp ON gp.GeneralPractitionerId = r.GeneralPractitionerId
         JOIN dbo.AppUser gpu            ON gpu.UserId = gp.UserId
-        WHERE r.PatientId = @PatientId
+        WHERE p.UserId = @UserId
           AND rt.Status = 'Open'
           AND r.ExpiresAt > CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'W. Europe Standard Time' AS DATETIME2)
         ORDER BY r.ExpiresAt, rt.ReferralTreatmentId", connection);
 
-            cmd.Parameters.AddWithValue("@PatientId", patientId);
+    cmd.Parameters.AddWithValue("@UserId", userId);
 
-            var referrals = new List<ReferralOverviewDto>();
-            using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-            {
-                referrals.Add(new ReferralOverviewDto
-                {
-                    ReferralTreatmentId = reader.GetInt32(0),
-                    CreatedAt = reader.GetDateTime(1),
-                    Department = reader.GetString(2),
-                    TreatmentDescription = reader.GetString(3),
-                    GeneralPractitionerName = reader.GetString(4),
-                    ExpiresAt = reader.GetDateTime(5)
-                });
-            }
+    var referrals = new List<ReferralOverviewDto>();
+    using var reader = await cmd.ExecuteReaderAsync();
+    while (await reader.ReadAsync())
+    {
+        referrals.Add(new ReferralOverviewDto
+        {
+            ReferralTreatmentId = reader.GetInt32(0),
+            CreatedAt = reader.GetDateTime(1),
+            Department = reader.GetString(2),
+            TreatmentDescription = reader.GetString(3),
+            GeneralPractitionerName = reader.GetString(4),
+            ExpiresAt = reader.GetDateTime(5)
+        });
+    }
 
-            return referrals;
-        }
+    return referrals;
+}
     }
 }

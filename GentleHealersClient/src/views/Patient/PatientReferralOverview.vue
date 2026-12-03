@@ -63,7 +63,6 @@ import nl from '@/features/patients/nl.json'
 
 const t = nl.referrals
 
-const route = useRoute()
 const router = useRouter()
 
 const referrals = ref([])
@@ -86,8 +85,7 @@ const plan = (referralTreatmentId) => {
 
 onMounted(async () => {
   try {
-    const { patientId } = route.params
-    const response = await api.get(`/referral/patient/${patientId}/referrals`)
+    const response = await api.get(`/referral/patient/referrals`)
     referrals.value = response.data
   } catch (error) {
     errorMessage.value =
