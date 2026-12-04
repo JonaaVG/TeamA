@@ -102,16 +102,24 @@ const routes = [
     props: (route) => ({ referralTreatmentId: Number(route.params.referralTreatmentId) }),
   },
   {
-  // Specialist books a follow-up directly after a completed appointment
-  path: '/specialist/patienten/:patientId/afspraken/:previousAppointmentId/vervolgafspraak',
-  name: 'specialist-follow-up-scheduling',
-  component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
-  meta: { auth: true, roles: ['Specialist'] },
-  props: (route) => ({
-    patientId: Number(route.params.patientId),
-    previousAppointmentId: Number(route.params.previousAppointmentId),
-  }),
-},
+    // Specialist books a follow-up directly after a completed appointment
+    path: '/specialist/patienten/:patientId/afspraken/:previousAppointmentId/vervolgafspraak',
+    name: 'specialist-follow-up-scheduling',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Specialist'] },
+    props: (route) => ({
+      patientId: Number(route.params.patientId),
+      previousAppointmentId: Number(route.params.previousAppointmentId),
+    }),
+  },
+  {
+    // Patient moves an existing appointment to another time slot
+    path: '/patient/afspraken/:appointmentId/verzetten',
+    name: 'patient-appointment-reschedule',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+    props: (route) => ({ appointmentId: Number(route.params.appointmentId) }),
+  },
   {
     path: '/admin/locaties',
     name: 'location-management',

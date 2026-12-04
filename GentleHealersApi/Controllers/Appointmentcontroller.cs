@@ -1,7 +1,7 @@
 using GentleHealersApi.DTOs.Appointment;
 using GentleHealersApi.Exceptions;
 using GentleHealersApi.Extensions;
-using GentleHealersApi.Services;
+using GentleHealersApi.DTOs;
 using GentleHealersApi.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

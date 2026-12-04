@@ -23,6 +23,7 @@ const props = defineProps({
 const emit = defineEmits(['cancel', 'change-status'])
 
 const isSpecialist = computed(() => props.viewerRole === 'specialist')
+const isPatient = computed(() => props.viewerRole === 'patient')
 const actions = computed(() => props.appointment.actions ?? {})
 
 // Show buttons if explicitly enabled by backend flags OR via showActions fallback
@@ -43,11 +44,31 @@ const spokenWhen = computed(() => {
   return props.showDate ? `${formatDate(a.startTime)}, ${range}` : range
 })
 
-// Placeholder route until the real reschedule page exists
-const editTo = computed(() => ({
-  path: `/afspraken/${props.appointment.id}/wijzigen`,
-  query: { rescheduleOf: props.appointment.id },
-}))
+// The edit button depends on the role:
+// - patients move the appointment to another slot on the reschedule page (US 2.4)
+// - specialists and administrative staff still point to a placeholder until their edit page exists
+const editTo = computed(() =>
+  isPatient.value
+    ? {
+      name: 'patient-appointment-reschedule',
+      params: { appointmentId: props.appointment.id },
+    }
+    : {
+      // Placeholder route for specialist and admin
+      path: `/afspraken/${props.appointment.id}/wijzigen`,
+      query: { rescheduleOf: props.appointment.id },
+    },
+)
+
+const editText = computed(() =>
+  isPatient.value ? (t.actions?.reschedule ?? 'Verzetten') : (t.actions?.edit ?? 'Wijzigen'),
+)
+
+const editAriaLabel = computed(() =>
+  isPatient.value
+    ? label('rescheduleFor', `${editText.value} ${spokenWhen.value}`)
+    : label('editFor', `${editText.value} ${spokenWhen.value}`),
+)
 
 const blockedMessage = computed(() => {
   const reason = props.appointment.actions?.cancelBlockedReason
@@ -76,7 +97,7 @@ const extraText = (tr) =>
   t.card.extraAddedBy.replace('{name}', tr.addedByName).replace('{when}', formatDateTime(tr.addedAt))
 
 // Safe aria-label lookup so missing keys in nl.json never throw a TypeError
-const label = (key, fallback = '') => {
+function label(key, fallback = '') {
   const template = t.actions?.[key]
   if (typeof template === 'string') {
     return template.replace('{when}', spokenWhen.value)
@@ -155,9 +176,9 @@ const btnNeutral = `${btn} border border-slate-300 bg-white text-slate-800 hover
           v-if="canReschedule"
           :to="editTo"
           :class="btnPrimary"
-          :aria-label="label('editFor', `${t.actions?.edit ?? 'Wijzigen'} ${spokenWhen}`)"
+          :aria-label="editAriaLabel"
         >
-          {{ t.actions?.edit ?? 'Wijzigen' }}
+          {{ editText }}
         </RouterLink>
         <button
           v-if="actions.canChangeStatus"

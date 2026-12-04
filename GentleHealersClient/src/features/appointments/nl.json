@@ -60,7 +60,13 @@
       "revokeAccessLabel": "Ja, trek de dossiertoegang in",
       "revokesAutomatically": "De dossiertoegang van deze specialist wordt ingetrokken, omdat er geen eerdere afspraak met hem of haar is geweest.",
       "keep": "Afspraak behouden",
-      "confirm": "Afspraak annuleren"
+      "confirm": "Afspraak annuleren",
+      "keepsAccess": "De toegang van deze specialist tot uw dossier blijft ongewijzigd.",
+      "cancelErrors": {
+        "TooLate": "Annuleren kan alleen tot {hours} uur voor de starttijd. Komt u niet opdagen, dan ontvangt u een rekening.",
+        "NotFound": "Deze afspraak bestaat niet meer of is al geannuleerd.",
+        "Unknown": "Het annuleren is niet gelukt. Probeer het later opnieuw."
+      }
     },
     "statusDialog": {
       "title": "Status wijzigen",
