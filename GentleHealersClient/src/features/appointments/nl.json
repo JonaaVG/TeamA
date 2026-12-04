@@ -1,0 +1,92 @@
+{
+  "appointments": {
+    "patientPage": {
+      "title": "Mijn afspraken",
+      "titleForStaff": "Afspraken van patiënt",
+      "back": "Terug",
+      "upcoming": "Komende afspraken",
+      "history": "Eerdere afspraken",
+      "emptyUpcoming": "Je hebt geen geplande afspraken.",
+      "emptyUpcomingStaff": "Deze patiënt heeft geen geplande afspraken.",
+      "emptyHistory": "Er zijn nog geen eerdere afspraken."
+    },
+    "agendaPage": {
+      "weekLabel": "Week {number} ({from} t/m {to})",
+      "daysLabel": "Dagen van de week",
+      "today": "Vandaag",
+      "emptyToday": "Vandaag geen afspraken ingepland",
+      "emptyDay": "Geen afspraken ingepland"
+    },
+    "card": {
+      "location": "Locatie",
+      "specialty": "Afdeling",
+      "treatment": "Behandeling",
+      "doctor": "Arts",
+      "patient": "Patiënt",
+      "referrerNote": "Toelichting van de huisarts",
+      "noNote": "Geen toelichting",
+      "extraAddedBy": "Extra behandelcode, toegevoegd door {name} op {when}"
+    },
+    "status": {
+      "Not completed": "Niet voldaan",
+      "Completed": "Voldaan",
+      "No show": "Niet opgedaagd",
+      "Cancelled": "Geannuleerd"
+    },
+    "actions": {
+      "cancel": "Annuleren",
+      "reschedule": "Verzetten",
+      "changeStatus": "Status wijzigen",
+      "addTreatmentCode": "Behandelcode toevoegen",
+      "planFollowUp": "Vervolgafspraak plannen",
+      "cancelFor": "Afspraak annuleren: {when}",
+      "rescheduleFor": "Afspraak verzetten: {when}",
+      "changeStatusFor": "Status wijzigen van afspraak: {when}",
+      "addTreatmentCodeFor": "Behandelcode toevoegen aan afspraak: {when}",
+      "planFollowUpFor": "Vervolgafspraak plannen na afspraak: {when}"
+    },
+    "cancelBlocked": {
+      "Within48Hours": {
+        "patient": "Binnen 48 uur voor de afspraak kun je niet meer annuleren of verzetten. Kom je niet opdagen, dan ontvang je een rekening.",
+        "specialist": "Binnen 48 uur voor de afspraak kun je zelf niet annuleren. Neem contact op met een administratief medewerker."
+      }
+    },
+    "cancelDialog": {
+      "title": "Afspraak annuleren?",
+      "subtitle": "Hierbij annuleert u de afspraak:",
+      "slotFreed": "Het tijdslot komt direct weer vrij.",
+      "emailNote": "De patiënt krijgt een e-mail met uitleg om een nieuwe afspraak te plannen.",
+      "revokeAccessQuestion": "Wil je ook de dossiertoegang van deze specialist intrekken?",
+      "revokeAccessLabel": "Ja, trek de dossiertoegang in",
+      "revokesAutomatically": "De dossiertoegang van deze specialist wordt ingetrokken, omdat er geen eerdere afspraak met hem of haar is geweest.",
+      "keep": "Afspraak behouden",
+      "confirm": "Afspraak annuleren"
+    },
+    "statusDialog": {
+      "title": "Status wijzigen",
+      "legend": "Nieuwe status",
+      "noShowHint": "Bij 'Niet opgedaagd' kan een rekening worden aangemaakt als de patiënt niet op tijd heeft afgezegd.",
+      "close": "Sluiten",
+      "confirm": "Status opslaan"
+    },
+    "loading": "Afspraken laden…",
+    "errors": {
+      "load": "De afspraken konden niet worden geladen. Probeer het opnieuw.",
+      "action": "De actie is niet gelukt. Probeer het opnieuw.",
+      "retry": "Opnieuw proberen"
+    },
+    "addCodeDialog": {
+      "title": "Behandelcode toevoegen",
+      "unchangedNote": "De geplande tijd en de duur van de afspraak blijven ongewijzigd.",
+      "specialtyLabel": "Specialisme (filter)",
+      "allSpecialties": "Alle specialismes",
+      "codeLabel": "Behandelcode",
+      "codePlaceholder": "Kies een behandelcode",
+      "noCodes": "Er zijn geen behandelcodes meer om toe te voegen.",
+      "loadError": "De behandelcodes konden niet worden geladen.",
+      "close": "Sluiten",
+      "confirm": "Code toevoegen",
+      "success": "Behandelcode toegevoegd"
+    }
+  }
+}

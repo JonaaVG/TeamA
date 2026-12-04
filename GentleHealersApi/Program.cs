@@ -68,7 +68,9 @@ builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IRoleService, RoleService>();
 builder.Services.AddHttpClient<IGoogleCalendarService, GoogleCalendarService>();
 builder.Services.AddScoped<IAppointmentSchedulingService, AppointmentSchedulingService>();
+builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<ILocationAdminService, LocationAdminService>();
+
 
 var app = builder.Build();
 

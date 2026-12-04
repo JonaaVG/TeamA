@@ -125,6 +125,37 @@ const routes = [
     meta: { auth: true, roles: ['Specialist'] },
   },
   {
+    // Patient: own appointments
+    path: '/patient/afspraken',
+    name: 'patient-appointments',
+    component: () => import('../views/Patient/PatientAppointmentsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['Patient'],
+    },
+  },
+  {
+    // Administrative staff: appointments of a specific patient
+    path: '/patienten/:patientId/afspraken',
+    name: 'admin-patient-appointments',
+    component: () => import('../views/Patient/PatientAppointmentsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['AdministrativeStaff'],
+    },
+    props: true,
+  },
+  {
+    // Specialist: weekly agenda
+    path: '/specialist/agenda',
+    name: 'specialist-agenda',
+    component: () => import('../views/Specialist/SpecialistAgendaPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['Specialist'],
+    },
+  },
+  {
     path: '/rol/management',
     name: 'rolManagement',
     component: () => import('../views/Systemadministrator/RolemanagementPage.vue'),
