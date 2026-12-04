@@ -801,12 +801,13 @@ public async Task<CancelResult> CancelOwnAppointmentAsync(
     // The guard blocks a double cancel.
     await using (var cancel = new SqlCommand(@"
 UPDATE Appointment
-SET Status = 'Cancelled', CancelledAt = dbo.GetLocalTime()
+SET Status = 'Cancelled', CancelledAt = dbo.GetLocalTime(), CancelledByUserId = @UserId
 WHERE AppointmentId = @AppointmentId
   AND Status = 'Not completed'
   AND CancelledAt IS NULL;", connection, tx))
     {
         cancel.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
+        cancel.Parameters.AddWithValue("@UserId", userId);
         if (await cancel.ExecuteNonQueryAsync(ct) != 1) return new(CancelStatus.NotFound);
     }
 
