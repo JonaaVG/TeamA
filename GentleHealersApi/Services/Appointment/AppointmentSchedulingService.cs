@@ -875,8 +875,7 @@ SELECT
 
 // AC 2.4.5: reopen the treatment with a new validity period (ReferralValidityDays), unless the hard limit has passed.
 // Returns true when reopened. When the limit has passed, the treatment is set to 'Cancelled'.
-// Needs Referral.ExpiresAt to be a normal column (see the migration), it is computed at the moment.
-// NOTE: ExpiresAt belongs to the Referral, so the extension also applies to its other treatments.
+
 private static async Task<bool> TryReopenReferralTreatmentAsync(
     SqlConnection conn, SqlTransaction tx, int referralTreatmentId, int validityDays, CancellationToken ct)
 {

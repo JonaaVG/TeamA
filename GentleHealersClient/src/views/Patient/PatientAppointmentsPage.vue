@@ -52,6 +52,17 @@ const {
   confirmStatus,
 } = useAppointmentActions(load)
 
+async function handleCancelledOrConfirmed(payload) {
+  // For non-patient roles, run confirmCancel first
+  if (!payload?.appointment) {
+    await confirmCancel(payload)
+    if (actionError.value) return
+  }
+
+  closeDialogs()
+  await load()
+}
+
 // Future appointments that are still active, soonest first
 const upcoming = computed(() => {
   const now = Date.now()
@@ -118,7 +129,7 @@ onMounted(load)
         <nav class="-mb-px flex gap-8" aria-label="Afspraken filter">
           <button
             type="button"
-            class="border-b-3 pb-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+            class="border-b-2 pb-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
             :class="
               activeTab === 'upcoming'
                 ? 'border-blue-950 font-bold text-blue-950'
@@ -132,7 +143,7 @@ onMounted(load)
 
           <button
             type="button"
-            class="border-b-3 pb-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
+            class="border-b-2 pb-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
             :class="
               activeTab === 'history'
                 ? 'border-blue-950 font-bold text-blue-950'
@@ -192,7 +203,8 @@ onMounted(load)
       :viewer-role="viewerRole"
       :busy="busy"
       :error="actionError"
-      @confirm="confirmCancel"
+      @cancelled="handleCancelledOrConfirmed"
+      @confirm="handleCancelledOrConfirmed"
       @close="closeDialogs"
     />
 
@@ -201,6 +213,7 @@ onMounted(load)
       :busy="busy"
       :error="actionError"
       @confirm="confirmStatus"
+      @cancelled="handleCancelledOrConfirmed"
       @close="closeDialogs"
     />
   </main>

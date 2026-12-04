@@ -87,9 +87,9 @@ const statusClass = computed(
   () =>
     ({
       'Not completed': 'border-blue-900 bg-white text-blue-900',
-      Completed: 'border-emerald-800 bg-emerald-50 text-emerald-900',
+      'Completed': 'border-emerald-800 bg-emerald-50 text-emerald-900',
       'No show': 'border-amber-800 bg-amber-50 text-amber-900',
-      Cancelled: 'border-rose-800 bg-rose-50 text-rose-900',
+      'Cancelled': 'border-rose-800 bg-rose-50 text-rose-900',
     })[props.appointment.status] ?? 'border-slate-400 bg-white text-slate-800',
 )
 

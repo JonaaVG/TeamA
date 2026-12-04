@@ -59,6 +59,8 @@ async function cancelAsPatient() {
       revokeAccess: Boolean(revokeAccess.value),
     })
     emit('cancelled', { appointment: props.appointment, ...data })
+    // Close native dialog immediately after successful cancellation
+    dialog.value?.close()
   } catch (err) {
     const code = err?.response?.data?.code
     localError.value =
