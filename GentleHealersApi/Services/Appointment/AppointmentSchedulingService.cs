@@ -190,12 +190,11 @@ public async Task<BookingResult> BookReferralAppointmentAsync(
             if (await upd.ExecuteNonQueryAsync(ct) != 1) return false;
 
             // Give the chosen specialist access to the record (AC 2.3.3).
-            // TODO: add the other required RecordAccess columns (granted at, granted by, ...)
             await using var grant = new SqlCommand(@"
 IF NOT EXISTS (SELECT 1 FROM dbo.RecordAccess
                WHERE PatientId = @PatientId AND UserId = @UserId AND RevokedAt IS NULL)
-    INSERT INTO dbo.RecordAccess (PatientId, UserId, GrantedVia)
-    VALUES (@PatientId, @UserId, @GrantedVia);", conn, tx);
+    INSERT INTO dbo.RecordAccess (PatientId, UserId, GrantedAt, GrantedVia)
+    VALUES (@PatientId, @UserId, SYSUTCDATETIME(), @GrantedVia);", conn, tx);
 grant.Parameters.AddWithValue("@PatientId", info.PatientId);
 grant.Parameters.AddWithValue("@UserId", specialist.UserId);
 grant.Parameters.AddWithValue("@GrantedVia", "Patient");

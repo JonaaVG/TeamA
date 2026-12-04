@@ -5,6 +5,8 @@ using Microsoft.Data.SqlClient;
 namespace GentleHealersApi.Tests.TestData.Factories;
 
 public sealed record AppointmentSchedulingSpecialist(int SpecialistId, TestUserAccount Account, string FullName);
+public sealed record AdditionalSchedulingPatient(TestUserAccount Account, CreatedTestPatient Patient, int ReferralTreatmentId);
+public sealed record StoredAppointment(int AppointmentId, int SpecialistId, DateTime StartTime, DateTime EndTime, int LocationId);
 
 public sealed record AppointmentSchedulingScenario(
     TestPracticeInfo Practice,
@@ -178,6 +180,141 @@ public sealed class AppointmentSchedulingScenarioFactory
         using var reader = command.ExecuteReader();
         if (!reader.Read()) throw new InvalidOperationException("Boekingsstatus kon niet worden gelezen.");
         return (reader.GetInt32(0), reader.GetString(1));
+    }
+
+    public AdditionalSchedulingPatient CreateAdditionalPatientReferral(AppointmentSchedulingScenario scenario)
+    {
+        var nonce = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        var user = _userFactory.CreateUser(RoleType.Patient, $"e2_observer_{nonce}");
+        var patient = _patientFactory.CreateAsync(
+            user.UserId,
+            scenario.Practice.PracticeId,
+            scenario.Practitioner.UserId,
+            dateOfBirth: new DateOnly(1988, 8, 18)).GetAwaiter().GetResult();
+        SetDisplayName(user.UserId, "Sam", $"DeBoer-{nonce}");
+        int referralTreatmentId = InsertOpenReferralTreatment(
+            scenario.Practitioner.UserId,
+            scenario.PractitionerProfileId,
+            patient.PatientId,
+            scenario.TreatmentCodeId,
+            scenario.ReferralDurationQuarters);
+        return new AdditionalSchedulingPatient(user, patient, referralTreatmentId);
+    }
+
+    public (int AppointmentCount, string ReferralTreatmentStatus) ReadBookingState(
+        int patientUserId, int referralTreatmentId)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, patientUserId);
+        using var command = new SqlCommand("""
+            SELECT
+                (SELECT COUNT(*) FROM dbo.Appointment WHERE ReferralTreatmentId = @ReferralTreatmentId),
+                (SELECT Status FROM dbo.ReferralTreatment WHERE ReferralTreatmentId = @ReferralTreatmentId);
+            """, connection);
+        command.Parameters.Add("@ReferralTreatmentId", SqlDbType.Int).Value = referralTreatmentId;
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) throw new InvalidOperationException("Boekingsstatus kon niet worden gelezen.");
+        return (reader.GetInt32(0), reader.GetString(1));
+    }
+
+    public IReadOnlyList<StoredAppointment> ReadAppointmentsForReferral(int patientUserId, int referralTreatmentId)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, patientUserId);
+        using var command = new SqlCommand("""
+            SELECT a.AppointmentId, a.SpecialistId, a.StartTime, a.EndTime, s.LocationId
+            FROM dbo.Appointment AS a
+            INNER JOIN dbo.Specialty AS s ON s.SpecialtyId = a.SpecialtyId
+            WHERE a.ReferralTreatmentId = @ReferralTreatmentId AND a.CancelledAt IS NULL
+            ORDER BY a.AppointmentId;
+            """, connection);
+        command.Parameters.Add("@ReferralTreatmentId", SqlDbType.Int).Value = referralTreatmentId;
+        using var reader = command.ExecuteReader();
+        var appointments = new List<StoredAppointment>();
+        while (reader.Read())
+        {
+            appointments.Add(new StoredAppointment(
+                reader.GetInt32(0), reader.GetInt32(1), reader.GetDateTime(2), reader.GetDateTime(3), reader.GetInt32(4)));
+        }
+        return appointments;
+    }
+
+    public string ReadPatientName(int patientUserId)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, patientUserId);
+        using var command = new SqlCommand(
+            "SELECT FirstName + N' ' + LastName FROM dbo.AppUser WHERE UserId = @UserId;", connection);
+        command.Parameters.Add("@UserId", SqlDbType.Int).Value = patientUserId;
+        return command.ExecuteScalar() as string
+            ?? throw new InvalidOperationException("De testpatiëntnaam kon niet worden gelezen.");
+    }
+
+    public int CountActiveAppointmentsForSlot(int specialistUserId, int specialistId, DateTime start, DateTime end)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, specialistUserId);
+        using var command = new SqlCommand("""
+            SELECT COUNT(*) FROM dbo.Appointment
+            WHERE SpecialistId = @SpecialistId AND CancelledAt IS NULL
+              AND StartTime < @EndTime AND EndTime > @StartTime;
+            """, connection);
+        command.Parameters.Add("@SpecialistId", SqlDbType.Int).Value = specialistId;
+        command.Parameters.Add("@StartTime", SqlDbType.DateTime2).Value = start;
+        command.Parameters.Add("@EndTime", SqlDbType.DateTime2).Value = end;
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    public IReadOnlyList<int> ReadActiveRecordAccessUsers(int patientUserId, int patientId)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, patientUserId);
+        using var command = new SqlCommand("""
+            SELECT UserId FROM dbo.RecordAccess
+            WHERE PatientId = @PatientId AND RevokedAt IS NULL
+            ORDER BY UserId;
+            """, connection);
+        command.Parameters.Add("@PatientId", SqlDbType.Int).Value = patientId;
+        using var reader = command.ExecuteReader();
+        var users = new List<int>();
+        while (reader.Read()) users.Add(reader.GetInt32(0));
+        return users;
+    }
+
+    public string AddTestRecordItem(AppointmentSchedulingScenario scenario)
+    {
+        var roleSeeder = new GentleHealersApi.Tests.TestData.Infrastructure.RoleSeeder(_connectionString);
+        roleSeeder.EnsureRoleExists(RoleType.SystemAdministrator);
+        var administrator = _userFactory.CreateUser(RoleType.SystemAdministrator, "e2_record_admin");
+        string title = $"AC233-Dossier-{Guid.NewGuid():N}";
+
+        using var connection = OpenConnection();
+        SetSessionUser(connection, administrator.UserId);
+        using var command = new SqlCommand("""
+            INSERT INTO dbo.RecordItem
+                (PatientId, Type, Title, Content, CreatedByUserId, CreatedAt)
+            VALUES
+                (@PatientId, N'Test', @Title, N'Fictieve dossierinhoud voor de autorisatietest.',
+                 @CreatedByUserId, SYSUTCDATETIME());
+            """, connection);
+        command.Parameters.Add("@PatientId", SqlDbType.Int).Value = scenario.Patient.PatientId;
+        command.Parameters.Add("@Title", SqlDbType.NVarChar, 200).Value = title;
+        command.Parameters.Add("@CreatedByUserId", SqlDbType.Int).Value = administrator.UserId;
+        command.ExecuteNonQuery();
+        return title;
+    }
+
+    public int CountVisibleTestRecordItems(int userId, int patientId, string title)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, userId);
+        using var command = new SqlCommand("""
+            SELECT COUNT(*) FROM dbo.RecordItem
+            WHERE PatientId = @PatientId AND Title = @Title;
+            """, connection);
+        command.Parameters.Add("@PatientId", SqlDbType.Int).Value = patientId;
+        command.Parameters.Add("@Title", SqlDbType.NVarChar, 200).Value = title;
+        return Convert.ToInt32(command.ExecuteScalar());
     }
 
     private void EnsureRoles()

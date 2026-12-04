@@ -181,6 +181,35 @@ public sealed class PatientAppointmentSchedulePage : BasePage
     public string ReadDurationSummary() =>
         Driver.FindElements(By.Id("referral-summary")).FirstOrDefault(element => element.Displayed)?.Text ?? string.Empty;
 
+    public string ReadSelectedSlotSummary() => CreateWait().Until(driver =>
+        driver.FindElements(By.CssSelector("main p.mt-6.text-sm.font-semibold"))
+            .FirstOrDefault(element => element.Displayed && element.Text.StartsWith("Geselecteerd:", StringComparison.Ordinal))
+            ?.Text.Trim());
+
+    public void OpenPrivacyConfirmation() =>
+        Driver.FindElement(By.CssSelector("button[aria-label^='Inplannen:']")).Click();
+
+    public string ReadPrivacyDialogText() => CreateWait().Until(driver =>
+        driver.FindElements(By.CssSelector("[role='dialog']"))
+            .FirstOrDefault(dialog => dialog.Displayed)?.Text.Trim());
+
+    public void ConfirmPrivacyConfirmation()
+    {
+        var confirmation = CreateWait().Until(driver => driver.FindElements(By.CssSelector("[role='dialog'] button"))
+            .FirstOrDefault(button => button.Displayed && button.Text.Trim() == "Akkoord en afspraak inplannen"));
+        confirmation.Click();
+    }
+
+    public void CancelPrivacyConfirmation()
+    {
+        var cancel = CreateWait().Until(driver => driver.FindElements(By.CssSelector("[role='dialog'] button"))
+            .FirstOrDefault(button => button.Displayed &&
+                button.GetDomAttribute("aria-label") == "Annuleren, de afspraak wordt niet ingepland"));
+        cancel.Click();
+        CreateWait().Until(driver => !driver.FindElements(By.CssSelector("[role='dialog']"))
+            .Any(dialog => dialog.Displayed));
+    }
+
     public void AdvanceToNextWeek()
     {
         var previousLabel = Driver.FindElement(WeekLabel).Text;

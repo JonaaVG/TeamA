@@ -83,6 +83,23 @@ namespace GentleHealersApi.Controllers
         {
             var userId = User.GetUserIdFromClaims();
             var result = await _scheduling.BookReferralAppointmentAsync(userId, referralTreatmentId, request, ct);
+            if (result.Status == BookingStatus.ConsentRequired)
+            {
+                return BadRequest(new
+                {
+                    message = "Geef eerst akkoord op de dossierinzage voordat u de afspraak bevestigt."
+                });
+            }
+
+            if (result.Status == BookingStatus.TooSoon)
+            {
+                return BadRequest(new
+                {
+                    message = "Online boeken kan niet binnen 24 uur voor de afspraak. " +
+                              "Kies een ander tijdslot of neem contact op met de zorgverlener."
+                });
+            }
+
             if (result.Status == BookingStatus.SlotUnavailable)
             {
                 return Conflict(new
