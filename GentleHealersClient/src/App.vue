@@ -91,6 +91,7 @@ import { useRoute, useRouter } from 'vue-router'
 import TopNavigation from '@/components/TopNavigation.vue'
 import referralBookingText from '@/features/referralBooking/nl.json'
 import specialistAppointmentsText from '@/features/specialistAppointments/nl.json'
+import patientPracticeImportText from '@/features/patientPracticeImport/nl.json'
 import { canImportTreatmentCodes } from '@/features/treatmentCodes/access'
 import nl from '@/features/treatmentCodes/nl.json'
 import { parseJwt } from '@/services/JwtParser.js'
@@ -134,7 +135,11 @@ const roleMenuSections = computed(() => {
     SystemAdministrator: [
       {
         label: 'Gebruikersbeheer',
-        items: [{ label: 'Rollen en rechten', to: '/rol/management' }],
+        items: [
+          { label: 'Account aanmaken', to: '/beheer/accounts/aanmaken' },
+          { label: 'Rollen en rechten', to: '/rol/management' },
+          { label: patientPracticeImportText.title, to: '/beheer/praktijk-patienten/importeren' },
+        ],
       },
       {
         label: 'Locaties',
