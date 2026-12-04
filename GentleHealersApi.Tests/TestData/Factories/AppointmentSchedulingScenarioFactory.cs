@@ -201,6 +201,73 @@ public sealed class AppointmentSchedulingScenarioFactory
         return new AdditionalSchedulingPatient(user, patient, referralTreatmentId);
     }
 
+    public TestUserAccount CreatePatientWithoutReferral(AppointmentSchedulingScenario scenario)
+    {
+        var nonce = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        var user = _userFactory.CreateUser(RoleType.Patient, $"e2_empty_referrals_{nonce}");
+        _patientFactory.CreateAsync(
+            user.UserId,
+            scenario.Practice.PracticeId,
+            scenario.Practitioner.UserId,
+            dateOfBirth: new DateOnly(1992, 4, 17)).GetAwaiter().GetResult();
+        SetDisplayName(user.UserId, "Geen", $"Verwijzing-{nonce}");
+        return user;
+    }
+
+    public int AddOpenReferralTreatment(AppointmentSchedulingScenario scenario, string treatmentDescription)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(treatmentDescription);
+        string careCode = $"E2-{Guid.NewGuid():N}"[..13].ToUpperInvariant();
+        int treatmentCodeId = InsertTreatmentCode(
+            careCode, scenario.SpecialtyId, scenario.ReferralDurationQuarters, treatmentDescription);
+        return InsertOpenReferralTreatment(
+            scenario.Practitioner.UserId,
+            scenario.PractitionerProfileId,
+            scenario.Patient.PatientId,
+            treatmentCodeId,
+            scenario.ReferralDurationQuarters);
+    }
+
+    public int AddOpenTreatmentToSameReferral(AppointmentSchedulingScenario scenario, string treatmentDescription)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(treatmentDescription);
+        string careCode = $"E2-{Guid.NewGuid():N}"[..13].ToUpperInvariant();
+        int treatmentCodeId = InsertTreatmentCode(
+            careCode, scenario.SpecialtyId, scenario.ReferralDurationQuarters, treatmentDescription);
+
+        using var connection = OpenConnection();
+        SetSessionUser(connection, scenario.Practitioner.UserId);
+        using var command = new SqlCommand("""
+            INSERT INTO dbo.ReferralTreatment (ReferralId, TreatmentCodeId, DurationQuarters, Status)
+            OUTPUT INSERTED.ReferralTreatmentId
+            SELECT ReferralId, @TreatmentCodeId, @DurationQuarters, N'Open'
+            FROM dbo.ReferralTreatment
+            WHERE ReferralTreatmentId = @ExistingReferralTreatmentId;
+            """, connection);
+        command.Parameters.Add("@TreatmentCodeId", SqlDbType.Int).Value = treatmentCodeId;
+        command.Parameters.Add("@DurationQuarters", SqlDbType.Int).Value = scenario.ReferralDurationQuarters;
+        command.Parameters.Add("@ExistingReferralTreatmentId", SqlDbType.Int).Value = scenario.ReferralTreatmentId;
+        return Convert.ToInt32(command.ExecuteScalar()
+            ?? throw new InvalidOperationException("Het extra openstaande behandelingrecord kon niet worden aangemaakt."));
+    }
+
+    public void SetReferralCreatedAt(AppointmentSchedulingScenario scenario, DateTime createdAt)
+    {
+        using var connection = OpenConnection();
+        SetSessionUser(connection, scenario.Practitioner.UserId);
+        using var command = new SqlCommand("""
+            UPDATE referral
+            SET referral.CreatedAt = @CreatedAt
+            FROM dbo.Referral AS referral
+            INNER JOIN dbo.ReferralTreatment AS treatment ON treatment.ReferralId = referral.ReferralId
+            WHERE treatment.ReferralTreatmentId = @ReferralTreatmentId;
+            """, connection);
+        command.Parameters.Add("@CreatedAt", SqlDbType.DateTime2).Value = createdAt;
+        command.Parameters.Add("@ReferralTreatmentId", SqlDbType.Int).Value = scenario.ReferralTreatmentId;
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidOperationException("De aanmaakdatum van de testdoorverwijzing kon niet worden aangepast.");
+    }
+
     public (int AppointmentCount, string ReferralTreatmentStatus) ReadBookingState(
         int patientUserId, int referralTreatmentId)
     {
@@ -344,12 +411,13 @@ public sealed class AppointmentSchedulingScenarioFactory
         VALUES (@Name, @LocationId);
         """, ("@Name", name), ("@LocationId", locationId)));
 
-    private int InsertTreatmentCode(string careCode, int specialtyId, int durationQuarters) =>
+    private int InsertTreatmentCode(
+        string careCode, int specialtyId, int durationQuarters, string? description = null) =>
         Convert.ToInt32(Scalar("""
             INSERT INTO dbo.TreatmentCode (CareCode, Description, SpecialtyId, DurationQuarters, Cost, IsActive)
             OUTPUT INSERTED.TreatmentCodeId
             VALUES (@CareCode, @Description, @SpecialtyId, @DurationQuarters, 1.00, 1);
-            """, ("@CareCode", careCode), ("@Description", $"Appointment test treatment {careCode}"),
+            """, ("@CareCode", careCode), ("@Description", description ?? $"Appointment test treatment {careCode}"),
             ("@SpecialtyId", specialtyId), ("@DurationQuarters", durationQuarters)));
 
     private int InsertSpecialist(int userId, int specialtyId)

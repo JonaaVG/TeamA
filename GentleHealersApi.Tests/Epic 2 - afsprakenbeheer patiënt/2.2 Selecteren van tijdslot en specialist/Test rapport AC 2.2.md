@@ -2,6 +2,8 @@
 
 **Datum:** 2026-12-04  
 **Resultaat:** geslaagd
+**Geautomatiseerd:** 23 geslaagd, 0 mislukt  
+**Handmatig:** 2 geslaagd, 0 mislukt
 
 ## Uitgevoerde tests
 
@@ -37,7 +39,7 @@
 
 ### AC 2.2.3 – Google Agenda filteren
 
-- `TC 2.2.3-01`: Bezet interval uit Google Agenda filteren. Uitkomst niet bevestigd.
+- `TC 2.2.3-01`: Bezet interval uit Google Agenda filteren. **Geslaagd.**
 - `TC 2.2.3-02`: **Geslaagd – handmatig getest.**
 - `TC 2.2.3-03`: **Geslaagd – handmatig getest.** De Seleniumtest voor een onbereikbare gekoppelde agenda controleert ook dat geen slots worden aangeboden.
 

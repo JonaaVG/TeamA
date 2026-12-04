@@ -2,6 +2,7 @@
 
 **Datum:** 2026-12-04  
 **Resultaat:** Geslaagd
+**Spec-tests:** 6 geslaagd, 0 mislukt
 
 ## Uitgevoerde Vue-specs
 

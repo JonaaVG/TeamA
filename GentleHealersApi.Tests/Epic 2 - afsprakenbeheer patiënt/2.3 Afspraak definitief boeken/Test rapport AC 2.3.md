@@ -2,6 +2,8 @@
 
 **Datum:** 2026-12-04  
 **Resultaat:** Geslaagd
+**Geautomatiseerd:** 18 geslaagd, 0 mislukt  
+**Handmatig:** 2 geslaagd, 0 mislukt
 
 ## Uitgevoerde tests
 

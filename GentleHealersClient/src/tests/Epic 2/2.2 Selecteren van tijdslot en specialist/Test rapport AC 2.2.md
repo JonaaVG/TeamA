@@ -2,6 +2,8 @@
 
 **Datum:** 2026-12-04  
 **Resultaat:**geslaagd
+**Geslaagd:** 5  
+**Mislukt:** 0
 
 
 ## Frontendtestdekking
