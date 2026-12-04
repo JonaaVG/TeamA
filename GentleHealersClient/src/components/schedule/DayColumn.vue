@@ -44,7 +44,9 @@ function onKeydown(event, index) {
 
   event.preventDefault()
   if (next < 0 || next > last) return
-  event.currentTarget.closest('ul').querySelectorAll('button')[next]?.focus()
+
+  // Options are direct children of the listbox element
+  event.currentTarget.parentElement.querySelectorAll('[role="option"]')[next]?.focus()
 }
 </script>
 
@@ -53,37 +55,44 @@ function onKeydown(event, index) {
     :aria-labelledby="`day-${day.date}`"
     class="rounded-lg border border-slate-300 bg-white p-3"
   >
-    <h4 :id="`day-${day.date}`" class="text-center font-bold">
+    <h3 :id="`day-${day.date}`" class="text-center font-bold">
       <span aria-hidden="true">{{ dayLabel(day.date) }}</span>
       <span class="sr-only">{{ fullDayLabel(day.date) }}</span>
-    </h4>
+    </h3>
 
-    <ul
+    <!--
+      A listbox (instead of ul/li with buttons) makes screen readers switch to focus mode,
+      so the arrow keys reach onKeydown instead of moving the virtual cursor.
+      It also announces the position ("3 of 5") and the selected state by itself.
+    -->
+    <div
       v-if="day.slots.length"
+      role="listbox"
       :aria-label="t.dayTimesLabel.replace('{day}', fullDayLabel(day.date))"
       class="mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto pr-1"
     >
-      <li v-for="(slot, index) in day.slots" :key="slotKey(slot)">
-        <button
-          type="button"
-          :tabindex="tabStopKey === slotKey(slot) ? 0 : -1"
-          :aria-pressed="isSelected(slot)"
-          :aria-label="slotAriaLabel(slot)"
-          class="flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12356b] focus-visible:ring-offset-1"
-          :class="
-            isSelected(slot)
-              ? 'border-[#12356b] bg-[#12356b] text-white'
-              : 'border-slate-400 bg-white hover:bg-[#eaf3fc]'
-          "
-          @click="emit('select', slot)"
-          @focus="activeKey = slotKey(slot)"
-          @keydown="onKeydown($event, index)"
-        >
-          <Check v-if="isSelected(slot)" class="h-4 w-4" aria-hidden="true" />
-          {{ timeLabel(slot) }}
-        </button>
-      </li>
-    </ul>
+      <button
+        v-for="(slot, index) in day.slots"
+        :key="slotKey(slot)"
+        type="button"
+        role="option"
+        :tabindex="tabStopKey === slotKey(slot) ? 0 : -1"
+        :aria-selected="isSelected(slot)"
+        :aria-label="slotAriaLabel(slot)"
+        class="flex w-full items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12356b] focus-visible:ring-offset-1"
+        :class="
+          isSelected(slot)
+            ? 'border-[#12356b] bg-[#12356b] text-white'
+            : 'border-slate-400 bg-white hover:bg-[#eaf3fc]'
+        "
+        @click="emit('select', slot)"
+        @focus="activeKey = slotKey(slot)"
+        @keydown="onKeydown($event, index)"
+      >
+        <Check v-if="isSelected(slot)" class="h-4 w-4" aria-hidden="true" />
+        {{ timeLabel(slot) }}
+      </button>
+    </div>
     <p v-else class="mt-3 text-center text-sm">{{ t.noTimesForDay }}</p>
   </section>
 </template>

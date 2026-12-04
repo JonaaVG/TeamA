@@ -128,16 +128,16 @@ namespace GentleHealersApi.Services
         /// <param name="userId">The user ID of the authenticated patient.</param>
         /// <returns>A list of referral treatments that can still be scheduled.</returns>
         /// <summary>
-/// Gets the open referral treatments of a patient that have not expired yet.
-/// </summary>
-/// <param name="userId">The user ID of the authenticated patient (from the claim).</param>
-/// <returns>A list of referral treatments that can still be scheduled.</returns>
-public async Task<List<ReferralOverviewDto>> GetOpenReferralsAsync(int userId)
-{
-    using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+        /// Gets the open referral treatments of a patient that have not expired yet.
+        /// </summary>
+        /// <param name="userId">The user ID of the authenticated patient (from the claim).</param>
+        /// <returns>A list of referral treatments that can still be scheduled.</returns>
+        public async Task<List<ReferralOverviewDto>> GetOpenReferralsAsync(int userId)
+        {
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
 
-    // The patient is resolved from the user ID, so a user can only ever see their own referrals
-    using var cmd = new SqlCommand(@"
+            // The patient is resolved from the user ID, so a user can only ever see their own referrals
+            using var cmd = new SqlCommand(@"
         SELECT
             rt.ReferralTreatmentId,
             r.CreatedAt,
@@ -157,24 +157,24 @@ public async Task<List<ReferralOverviewDto>> GetOpenReferralsAsync(int userId)
           AND r.ExpiresAt > CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'W. Europe Standard Time' AS DATETIME2)
         ORDER BY r.ExpiresAt, rt.ReferralTreatmentId", connection);
 
-    cmd.Parameters.AddWithValue("@UserId", userId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
 
-    var referrals = new List<ReferralOverviewDto>();
-    using var reader = await cmd.ExecuteReaderAsync();
-    while (await reader.ReadAsync())
-    {
-        referrals.Add(new ReferralOverviewDto
-        {
-            ReferralTreatmentId = reader.GetInt32(0),
-            CreatedAt = reader.GetDateTime(1),
-            Department = reader.GetString(2),
-            TreatmentDescription = reader.GetString(3),
-            GeneralPractitionerName = reader.GetString(4),
-            ExpiresAt = reader.GetDateTime(5)
-        });
-    }
+            var referrals = new List<ReferralOverviewDto>();
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                referrals.Add(new ReferralOverviewDto
+                {
+                    ReferralTreatmentId = reader.GetInt32(0),
+                    CreatedAt = reader.GetDateTime(1),
+                    Department = reader.GetString(2),
+                    TreatmentDescription = reader.GetString(3),
+                    GeneralPractitionerName = reader.GetString(4),
+                    ExpiresAt = reader.GetDateTime(5)
+                });
+            }
 
-    return referrals;
-}
+            return referrals;
+        }
     }
 }

@@ -77,17 +77,29 @@ namespace GentleHealersApi.Controllers
 
         /// <summary>Confirm a slot: creates the appointment and marks the referral treatment as scheduled</summary>
         [HttpPost("{referralTreatmentId:int}/appointments")]
+        [ProducesResponseType(StatusCodes.Status201Created)]
         public async Task<ActionResult> Book(
             int referralTreatmentId, [FromBody] CreateAppointmentRequest request, CancellationToken ct)
         {
             var userId = User.GetUserIdFromClaims();
             var result = await _scheduling.BookReferralAppointmentAsync(userId, referralTreatmentId, request, ct);
-
+            var emailSent = false;
             if (result.Status == BookingStatus.Created && result.Appointment is not null)
             {
-                await SendConfirmationMailAsync(userId, result.Appointment.AppointmentId);
+                try
+                {
+                    await SendConfirmationMailAsync(userId, result.Appointment.AppointmentId);
+                    emailSent = true;
+                }
+                catch
+                {
+                    emailSent = false;
+                }
             }
-            return this.ToActionResult(result);
+            return StatusCode(StatusCodes.Status201Created, new
+            {
+                emailSent
+            });
         }
 
         private async Task SendConfirmationMailAsync(int userId, int appointmentId)

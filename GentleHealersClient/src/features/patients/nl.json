@@ -27,8 +27,6 @@
     "cancelButton": "Annuleren",
     "submitButton": "Aanmaken",
     "submitButtonLoading": "Bezig...",
-    "success": "Doorverwijzing(en) succesvol aangemaakt en email is verstuurd",
-    "successEmailFailed": "Doorverwijzing(en) aangemaakt, maar de e-mail kon niet worden verzonden",
     "errors": {
       "noTreatmentCodes": "Voeg minimaal één behandelcode toe.",
       "generic": "Kon de doorverwijzing niet aanmaken.",
@@ -69,7 +67,10 @@
     "loading": "Laden...",
     "error": "Doorverwijzingen konden niet worden opgehaald.",
     "forbidden": "U heeft geen toegang tot deze doorverwijzingen.",
-    "empty": "Er zijn geen openstaande doorverwijzingen."
+    "empty": "Er zijn geen openstaande doorverwijzingen.",
+    "planAriaLabel": "Inplannen, behandeling {treatment}, afdeling {department}, datum doorverwezen {createdAt}, verwezen door {referredBy}, verloopt op {expiresAt}",
+    "tableCaption": "Openstaande doorverwijzingen"
+    
   },
   "schedule": {
     "title": "Afspraak inplannen",
@@ -88,12 +89,50 @@
     "loadError": "De gegevens van deze doorverwijzing konden niet worden geladen.",
     "scheduleError": "Het weekschema kon niet worden geladen. Probeer het opnieuw.",
     "cancel": "Annuleren",
+    "cancelLabel": "Annuleren en terug naar de vorige pagina",
     "plan": "Inplannen",
+    "planBusy": "Bezig met inplannen...",
+    "planBusyLabel": "Bezig met inplannen, een moment geduld",
+    "planNoSlotLabel": "Inplannen. Kies eerst een tijdstip.",
+    "planSelectedLabel": "Inplannen: {day} om {time} bij {name}",
+    "noSlotSelected": "Kies eerst een tijdstip voordat u de afspraak inplant.",
+    "selectedSummary": "Geselecteerd: {day} om {time} bij {name}.",
+    "slotSelectedAnnouncement": "{time} op {day} geselecteerd.",
+    "weekLoaded": "Beschikbare tijden geladen voor {week}.",
     "weekNavLabel": "Weekselectie",
     "previousWeekLabel": "Vorige week bekijken",
     "nextWeekLabel": "Volgende week bekijken",
     "dayTimesLabel": "Beschikbare tijden op {day}",
-    "slotLabel": "{time} op {day}"
+    "slotLabel": "{time} op {day}",
+    "success": "De afspraak is ingepland en de e-mail is verzonden.",
+    "successEmailFailed": "De afspraak is ingepland, maar de e-mail kon niet worden verzonden.",
+    "followUp": {
+      "specialistHeading": "Behandelend specialist",
+      "fallbackSpecialist": "Ingelogde specialist",
+      "treatmentCodeLabel": "Zorgcode (zelfde specialisme)",
+      "chooseTreatmentCode": "Kies eerst een zorgcode voor de vervolgafspraak."
+    },
+    "privacyModal": {
+      "title": "Toestemming inzage medisch dossier",
+      "textBefore": "Om deze afspraak definitief in te plannen bij",
+      "textAfter": "geeft u toestemming dat de specialist uw relevante medische gegevens en verwijsinformatie mag inzien ten behoeve van uw behandeling.",
+      "fallbackSpecialist": "de geselecteerde specialist",
+      "appointment": "Afspraak op {day} om {time}.",
+      "note": "Zonder deze bevestiging wordt de afspraak niet vastgelegd.",
+      "cancel": "Annuleren",
+      "cancelLabel": "Annuleren, de afspraak wordt niet ingepland",
+      "confirm": "Akkoord en afspraak inplannen",
+      "confirmLabel": "Akkoord met inzage in uw dossier en afspraak inplannen bij {name} op {day} om {time}",
+      "confirmBusy": "Bezig met inplannen..."
+    },
+  "summary": {
+    "selectedPrefix": "Geselecteerd specialisme:",
+    "unknownPatient": "Onbekende patiënt",
+    "notAvailable": "Niet beschikbaar",
+    "notSpecified": "Niet opgegeven",
+    "patient": "Patiënt",
+    "previousAppointmentDate": "Datum vorige afspraak"
+  }
   },
   "bookedSuccess": "De afspraak is ingepland.",
   "privacyTitle": "Toegang tot uw patiëntendossier",
