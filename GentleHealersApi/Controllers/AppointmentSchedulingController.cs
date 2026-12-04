@@ -83,6 +83,14 @@ namespace GentleHealersApi.Controllers
         {
             var userId = User.GetUserIdFromClaims();
             var result = await _scheduling.BookReferralAppointmentAsync(userId, referralTreatmentId, request, ct);
+            if (result.Status == BookingStatus.SlotUnavailable)
+            {
+                return Conflict(new
+                {
+                    message = "Het gekozen tijdslot is niet meer beschikbaar. Kies een ander tijdslot."
+                });
+            }
+
             var emailSent = false;
             if (result.Status == BookingStatus.Created && result.Appointment is not null)
             {
