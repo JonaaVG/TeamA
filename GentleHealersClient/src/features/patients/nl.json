@@ -52,7 +52,8 @@
     "dossier": "Dossier",
     "add": "Toevoegen",
     "refer": "Doorverwijzen",
-    "referralOverview": "Doorverwijzingen"
+    "referralOverview": "Doorverwijzingen",
+    "appointments": "Afspraken"
   },
   "referrals": {
     "title": "Doorverwijzingen",
