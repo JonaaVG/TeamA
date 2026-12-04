@@ -368,6 +368,12 @@ async function loadSlots() {
     if (request !== scheduleRequest) return
     days.value = Array.isArray(data?.days) ? data.days : []
 
+    if (data?.calendarUnavailable) {
+      days.value = []
+      scheduleError.value = t.calendarUnavailable
+      return
+    }
+
     // Tell screen reader users which week is now shown (the closed week text is a status itself)
     if (days.value.length) {
       announce(fill(t.weekLoaded, { week: weekLabel.value }))

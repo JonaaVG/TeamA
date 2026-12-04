@@ -123,6 +123,15 @@ public sealed class AppointmentSchedulingScenarioFactory
             ("@Reason", reason));
     }
 
+    public void AddExpiredGoogleCalendarConnection(int specialistUserId)
+    {
+        Execute("""
+            INSERT INTO dbo.SpecialistCalendarConnection
+                (SpecialistUserId, RefreshTokenProtected, Status, ConnectedAt)
+            VALUES (@SpecialistUserId, N'test-expired-token-not-used', N'Expired', SYSUTCDATETIME());
+            """, ("@SpecialistUserId", specialistUserId));
+    }
+
     public void AddExistingAppointment(
         AppointmentSchedulingScenario scenario,
         AppointmentSchedulingSpecialist specialist,

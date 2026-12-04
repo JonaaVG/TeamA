@@ -171,6 +171,10 @@ public sealed class PatientAppointmentSchedulePage : BasePage
         driver.FindElements(StatusMessages).FirstOrDefault(element => element.Displayed &&
             element.Text.Contains("De locatie is deze week gesloten.", StringComparison.Ordinal))?.Text.Trim());
 
+    public string WaitForScheduleError(string expectedMessage) => CreateWait().Until(driver =>
+        driver.FindElements(ScheduleError).FirstOrDefault(element => element.Displayed &&
+            element.Text.Contains(expectedMessage, StringComparison.Ordinal))?.Text.Trim());
+
     public string ReadAvailabilityHeading() =>
         Driver.FindElements(By.Id("schedule-heading")).FirstOrDefault(element => element.Displayed)?.Text.Trim() ?? string.Empty;
 

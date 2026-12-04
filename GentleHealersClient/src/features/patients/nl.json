@@ -88,6 +88,7 @@
     "loading": "Laden...",
     "loadError": "De gegevens van deze doorverwijzing konden niet worden geladen.",
     "scheduleError": "Het weekschema kon niet worden geladen. Probeer het opnieuw.",
+    "calendarUnavailable": "De Google Agenda van deze specialist kon niet worden gecontroleerd. Er zijn daarom geen tijdsloten beschikbaar. Vraag de specialist de agenda-koppeling te herstellen.",
     "cancel": "Annuleren",
     "cancelLabel": "Annuleren en terug naar de vorige pagina",
     "plan": "Inplannen",

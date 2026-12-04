@@ -105,6 +105,7 @@ private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
 
     var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
     var calendarChecked = status == CalendarLookupStatus.Ok;
+    var calendarUnavailable = status == CalendarLookupStatus.Unavailable;
     if (calendarChecked)
     {
         foreach (var (start, end) in periods)
@@ -116,7 +117,15 @@ private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
     }
 
     var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
-    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days);
+    if (calendarUnavailable)
+    {
+        // Do not present slots as free when the specialist has an agenda connection
+        // but the free/busy check could not be completed.
+        days = days.Select(day => day with { Slots = [] }).ToList();
+    }
+
+    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days,
+        calendarUnavailable);
 }
 
 public async Task<FollowUpContextDto?> GetFollowUpContextAsync(

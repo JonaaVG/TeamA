@@ -401,6 +401,31 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             "De verwijzing moet Open blijven als de boeking is geweigerd.");
     }
 
+    [TestMethod]
+    [TestCategory("AC-2.2.3")]
+    [TestCategory("TC-2.2.3-05-Agenda-onbereikbaar")]
+    public void AgendaNietBeschikbaarToontMeldingEnGeenTijdsloten()
+    {
+        var hours = new Dictionary<int, (TimeSpan Open, TimeSpan Close)>
+        {
+            [2] = (TimeSpan.FromHours(9), TimeSpan.FromHours(17)),
+        };
+        var scenario = _scenarioFactory.Create(
+            specialistCount: 1,
+            openingHours: hours,
+            standardDurationQuarters: 3);
+        _scenarioFactory.AddExpiredGoogleCalendarConnection(scenario.Specialists[0].Account.UserId);
+
+        OpenSchedulingPage(scenario);
+        _schedulePage.AdvanceToNextWeek();
+
+        Assert.IsEmpty(_schedulePage.WaitForSlots(),
+            "Er mogen geen tijdsloten als beschikbaar worden getoond wanneer de gekoppelde agenda niet kan worden gecontroleerd.");
+        var message = _schedulePage.WaitForScheduleError("De Google Agenda van deze specialist kon niet worden gecontroleerd");
+        Assert.IsTrue(message.Contains("Er zijn daarom geen tijdsloten beschikbaar", StringComparison.Ordinal));
+        Assert.IsTrue(message.Contains("koppeling te herstellen", StringComparison.Ordinal));
+    }
+
     private void OpenSchedulingPage(AppointmentSchedulingScenario scenario)
     {
         _driver.Navigate().GoToUrl($"{BaseUrl}/login");
