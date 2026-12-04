@@ -403,7 +403,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
 
     [TestMethod]
     [TestCategory("AC-2.2.3")]
-    [TestCategory("TC-2.2.3-05-Agenda-onbereikbaar")]
+    [TestCategory("TC-2.2.3-03-Agenda-onbereikbaar")]
     public void AgendaNietBeschikbaarToontMeldingEnGeenTijdsloten()
     {
         var hours = new Dictionary<int, (TimeSpan Open, TimeSpan Close)>
@@ -416,7 +416,8 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             standardDurationQuarters: 3);
         _scenarioFactory.AddExpiredGoogleCalendarConnection(scenario.Specialists[0].Account.UserId);
 
-        OpenSchedulingPage(scenario);
+        OpenSchedulingPage(scenario,
+            expectedScheduleError: "De Google Agenda van deze specialist kon niet worden gecontroleerd");
         _schedulePage.AdvanceToNextWeek();
 
         Assert.IsEmpty(_schedulePage.WaitForSlots(),
@@ -426,7 +427,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
         Assert.IsTrue(message.Contains("koppeling te herstellen", StringComparison.Ordinal));
     }
 
-    private void OpenSchedulingPage(AppointmentSchedulingScenario scenario)
+    private void OpenSchedulingPage(AppointmentSchedulingScenario scenario, string? expectedScheduleError = null)
     {
         _driver.Navigate().GoToUrl($"{BaseUrl}/login");
         var loginPage = new LoginPage(_driver);
@@ -438,9 +439,17 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
         Assert.AreEqual("Afspraak inplannen", _schedulePage.WaitForTitle());
         _schedulePage.WaitForSpecialists();
         _schedulePage.WaitForSlots();
-        Assert.IsEmpty(_driver.FindElements(By.CssSelector("main p[role='alert']"))
-            .Where(element => element.Displayed).Select(element => element.Text.Trim()).ToArray(),
-            "De planningpagina hoort zonder laadfout te openen.");
+        var alerts = _driver.FindElements(By.CssSelector("main p[role='alert']"))
+            .Where(element => element.Displayed).Select(element => element.Text.Trim()).ToArray();
+        if (expectedScheduleError is null)
+        {
+            Assert.IsEmpty(alerts, "De planningpagina hoort zonder laadfout te openen.");
+        }
+        else
+        {
+            Assert.IsTrue(alerts.Any(message => message.Contains(expectedScheduleError, StringComparison.Ordinal)),
+                $"De planningpagina hoort de verwachte melding te tonen: {expectedScheduleError}");
+        }
     }
 
     private static DateTime NextMonday()
