@@ -72,7 +72,6 @@
                 @update:model-value="selectRole"
                 @tab-commit="focusNextRoleField"
               />
-              <span id="role-help" class="field-help">{{ text.dropdownKeyboardHelp }}</span>
             </label>
 
             <label v-if="form.roleName === 'Specialist'" class="field" for="account-specialty">
@@ -89,7 +88,6 @@
                 @update:model-value="selectSpecialty"
                 @tab-commit="focusSubmitButton"
               />
-              <span id="specialty-help" class="field-help">{{ text.dropdownKeyboardHelp }}</span>
               <span v-if="specialties.length === 0 && !isLoading" class="field-help">
                 {{ text.specialtyUnavailable }}
               </span>
@@ -109,7 +107,6 @@
                 @update:model-value="selectPractice"
                 @tab-commit="focusSubmitButton"
               />
-              <span id="practice-help" class="field-help">{{ text.dropdownKeyboardHelp }}</span>
               <span v-if="practices.length === 0 && !isLoading" class="field-help">
                 {{ text.practiceUnavailable }}
               </span>
