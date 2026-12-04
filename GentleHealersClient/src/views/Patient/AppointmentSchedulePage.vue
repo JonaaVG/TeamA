@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import nl from '@/features/patients/nl.json'
+import { useToast } from '@/features/shared/useToast.js'
 import {
   mondayOf,
   addDays,
@@ -33,6 +34,7 @@ const props = defineProps({
 })
 
 const t = nl.schedule
+const { showToast } = useToast()
 const MAX_WEEKS_AHEAD = 26
 
 const route = useRoute()
