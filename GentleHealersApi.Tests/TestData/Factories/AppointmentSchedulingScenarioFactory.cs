@@ -294,7 +294,7 @@ public sealed class AppointmentSchedulingScenarioFactory
             INSERT INTO dbo.RecordItem
                 (PatientId, Type, Title, Content, CreatedByUserId, CreatedAt)
             VALUES
-                (@PatientId, N'Test', @Title, N'Fictieve dossierinhoud voor de autorisatietest.',
+                (@PatientId, N'TestResult', @Title, N'Fictieve dossierinhoud voor de autorisatietest.',
                  @CreatedByUserId, SYSUTCDATETIME());
             """, connection);
         command.Parameters.Add("@PatientId", SqlDbType.Int).Value = scenario.Patient.PatientId;

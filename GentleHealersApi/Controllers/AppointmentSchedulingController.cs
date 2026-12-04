@@ -113,8 +113,7 @@ namespace GentleHealersApi.Controllers
             {
                 try
                 {
-                    await SendConfirmationMailAsync(userId, result.Appointment.AppointmentId);
-                    emailSent = true;
+                    emailSent = await SendConfirmationMailAsync(userId, result.Appointment.AppointmentId);
                 }
                 catch
                 {
@@ -127,14 +126,14 @@ namespace GentleHealersApi.Controllers
             });
         }
 
-        private async Task SendConfirmationMailAsync(int userId, int appointmentId)
+        private async Task<bool> SendConfirmationMailAsync(int userId, int appointmentId)
         {
             try
             {
                 // CancellationToken.None: the booking is committed, so the mail should still go out
                 // when the client disconnects
                 var mail = await _scheduling.GetConfirmationMailAsync(userId, appointmentId, CancellationToken.None);
-                if (mail is null) return;
+                if (mail is null) return false;
 
                 var portalBaseUrl = _configuration["AppSettings:PortalBaseUrl"];
 
@@ -145,11 +144,13 @@ namespace GentleHealersApi.Controllers
                     $"{portalBaseUrl}/patient/{mail.PatientId}/afspraken",
                     "Patient",
                     Appointment: mail.Details));
+                return true;
             }
             catch (Exception ex)
             {
                 // A failing mail must never turn a successful booking into an error
                 _logger.LogError(ex, "Failed to send confirmation email for appointment {AppointmentId}", appointmentId);
+                return false;
             }
         }
     }
