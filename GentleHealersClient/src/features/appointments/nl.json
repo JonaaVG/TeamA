@@ -25,7 +25,8 @@
       "patient": "Patiënt",
       "referrerNote": "Toelichting van de huisarts",
       "noNote": "Geen toelichting",
-      "extraAddedBy": "Extra behandelcode, toegevoegd door {name} op {when}"
+      "extraAddedBy": "Extra behandelcode, toegevoegd door {name} op {when}",
+      "status": "Status"
     },
     "status": {
       "Not completed": "Niet voldaan",

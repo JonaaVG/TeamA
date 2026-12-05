@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from 'lucide-vue-next'
 import nl from '@/features/appointments/nl.json'
@@ -27,8 +27,12 @@ const appointments = ref([])
 const loading = ref(true)
 const loadError = ref('')
 
+// Text for the always-present live region, so screen readers announce changes
+const liveMessage = ref('')
+
 async function load() {
   loadError.value = ''
+  liveMessage.value = t.loading
   try {
     appointments.value = props.patientId
       ? await appointmentService.getForPatient(props.patientId)
@@ -37,6 +41,11 @@ async function load() {
     loadError.value = t.errors.load
   } finally {
     loading.value = false
+    if (!loadError.value) {
+      // Wait for the render so the live region picks up the change
+      await nextTick()
+      announceTab()
+    }
   }
 }
 
@@ -79,12 +88,63 @@ const history = computed(() => {
     .sort((a, b) => new Date(b.startTime) - new Date(a.startTime))
 })
 
-function reschedule(appointment) {
-  // Navigate to fake/placeholder reschedule page (or existing route if available)
-  router.push({
-    path: `/afspraken/${appointment.id}/wijzigen`,
-    query: { rescheduleOf: appointment.id },
-  })
+// "geen afspraken", "1 afspraak", "3 afspraken"
+function countText(count) {
+  if (count === 0) return 'geen afspraken'
+  return `${count} ${count === 1 ? 'afspraak' : 'afspraken'}`
+}
+
+const tabs = computed(() => [
+  { id: 'upcoming', label: 'Toekomstig', count: upcoming.value.length },
+  { id: 'history', label: 'Verleden', count: history.value.length },
+])
+
+const visibleAppointments = computed(() =>
+  activeTab.value === 'upcoming' ? upcoming.value : history.value,
+)
+
+const panelTitle = computed(() =>
+  activeTab.value === 'upcoming' ? t.patientPage.upcoming : t.patientPage.history,
+)
+
+const emptyText = computed(() => {
+  if (activeTab.value === 'history') return t.patientPage.emptyHistory
+  return props.patientId ? t.patientPage.emptyUpcomingStaff : t.patientPage.emptyUpcoming
+})
+
+// Accessible name of the panel: includes the empty message, so it is read when the panel gets focus
+const panelLabel = computed(() =>
+  visibleAppointments.value.length ? '' : `${panelTitle.value}. ${emptyText.value}`,
+)
+
+// Announce the result of a tab switch (or the first load), including the empty state
+function announceTab() {
+  liveMessage.value = visibleAppointments.value.length
+    ? `${panelTitle.value}: ${countText(visibleAppointments.value.length)}`
+    : emptyText.value
+}
+
+function selectTab(id) {
+  activeTab.value = id
+  announceTab()
+}
+
+// Arrow keys, Home and End move between tabs (roving tabindex)
+async function onTabKeydown(event) {
+  const ids = tabs.value.map((tab) => tab.id)
+  const index = ids.indexOf(activeTab.value)
+  let next = null
+
+  if (event.key === 'ArrowRight') next = ids[(index + 1) % ids.length]
+  else if (event.key === 'ArrowLeft') next = ids[(index - 1 + ids.length) % ids.length]
+  else if (event.key === 'Home') next = ids[0]
+  else if (event.key === 'End') next = ids[ids.length - 1]
+
+  if (!next) return
+  event.preventDefault()
+  selectTab(next)
+  await nextTick()
+  document.getElementById(`tab-${next}`)?.focus()
 }
 
 onMounted(load)
@@ -92,10 +152,13 @@ onMounted(load)
 
 <template>
   <main class="mx-auto max-w-4xl space-y-6 p-4 sm:p-6">
+    <!-- Always in the DOM, so changes are announced reliably -->
+    <p class="sr-only" role="status" aria-live="polite">{{ liveMessage }}</p>
+
     <!-- Header matching design -->
     <header class="flex items-start justify-between gap-4">
       <div class="space-y-1">
-        <h1 class="text-2xl font-bold text-blue-950">
+        <h1 class="text-2xl font-bold text-blue-950" id="page-title" tabindex="-1">
           {{ patientId ? t.patientPage.titleForStaff : 'Afsprakenoverzicht' }}
         </h1>
         <p v-if="!patientId" class="text-sm text-blue-950">
@@ -114,7 +177,8 @@ onMounted(load)
       </button>
     </header>
 
-    <p v-if="loading" role="status" class="text-slate-600">{{ t.loading }}</p>
+    <!-- Not a live region itself: the live region above reads the loading text -->
+    <p v-if="loading" class="text-slate-600">{{ t.loading }}</p>
 
     <div v-else-if="loadError" role="alert" class="rounded-md bg-rose-50 p-3 text-rose-900">
       <p>{{ loadError }}</p>
@@ -126,74 +190,59 @@ onMounted(load)
     <template v-else>
       <!-- Tabs: Toekomstig / Verleden -->
       <div class="border-b border-slate-300">
-        <nav class="-mb-px flex gap-8" aria-label="Afspraken filter">
+        <div
+          role="tablist"
+          aria-label="Afspraken filter"
+          class="-mb-px flex gap-8"
+          @keydown="onTabKeydown"
+        >
           <button
+            v-for="tab in tabs"
+            :id="`tab-${tab.id}`"
+            :key="tab.id"
             type="button"
+            role="tab"
+            aria-controls="appointments-panel"
+            :aria-selected="activeTab === tab.id"
+            :tabindex="activeTab === tab.id ? 0 : -1"
             class="border-b-2 pb-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
             :class="
-              activeTab === 'upcoming'
+              activeTab === tab.id
                 ? 'border-blue-950 font-bold text-blue-950'
                 : 'border-transparent font-normal text-blue-950/80 hover:text-blue-950'
             "
-            :aria-selected="activeTab === 'upcoming'"
-            @click="activeTab = 'upcoming'"
+            @click="selectTab(tab.id)"
           >
-            Toekomstig
+            {{ tab.label }}
+            <span class="sr-only">, {{ countText(tab.count) }}</span>
           </button>
-
-          <button
-            type="button"
-            class="border-b-2 pb-2 text-base transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
-            :class="
-              activeTab === 'history'
-                ? 'border-blue-950 font-bold text-blue-950'
-                : 'border-transparent font-normal text-blue-950/80 hover:text-blue-950'
-            "
-            :aria-selected="activeTab === 'history'"
-            @click="activeTab = 'history'"
-          >
-            Verleden
-          </button>
-        </nav>
+        </div>
       </div>
 
-      <!-- Scrollable Tab Panel: Toekomstig -->
+      <!-- One panel for both tabs; focusable so the keyboard goes from tab to content -->
       <section
-        v-if="activeTab === 'upcoming'"
-        aria-label="Toekomstige afspraken"
-        class="max-h-[65vh] space-y-4 overflow-y-auto pr-1"
+        id="appointments-panel"
+        role="tabpanel"
+        :aria-labelledby="panelLabel ? undefined : `tab-${activeTab}`"
+        :aria-label="panelLabel || undefined"
+        tabindex="0"
+        class="space-y-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900"
       >
-        <p v-if="!upcoming.length" class="text-slate-600">
-          {{ patientId ? t.patientPage.emptyUpcomingStaff : t.patientPage.emptyUpcoming }}
-        </p>
-        <AppointmentCard
-          v-for="a in upcoming"
-          :key="a.id"
-          :appointment="a"
-          :viewer-role="viewerRole"
-          :is-upcoming="true"
-          :show-actions="true"
-          @cancel="askCancel"
-          @reschedule="reschedule"
-          @change-status="askStatus"
-        />
-      </section>
+        <h2 class="sr-only">{{ panelTitle }}</h2>
 
-      <!-- Scrollable Tab Panel: Verleden -->
-      <section
-        v-else
-        aria-label="Eerdere afspraken"
-        class="max-h-[65vh] space-y-4 overflow-y-auto pr-1"
-      >
-        <p v-if="!history.length" class="text-slate-600">{{ t.patientPage.emptyHistory }}</p>
-        <AppointmentCard
-          v-for="a in history"
-          :key="a.id"
-          :appointment="a"
-          :viewer-role="viewerRole"
-          :is-upcoming="false"
-          @change-status="askStatus"
-        />
+        <p v-if="!visibleAppointments.length" class="text-slate-600">{{ emptyText }}</p>
+
+        <ul v-else class="space-y-4">
+          <li v-for="a in visibleAppointments" :key="a.id">
+            <AppointmentCard
+              :appointment="a"
+              :viewer-role="viewerRole"
+              :show-actions="activeTab === 'upcoming'"
+              @cancel="askCancel"
+              @change-status="askStatus"
+            />
+          </li>
+        </ul>
       </section>
     </template>
 
