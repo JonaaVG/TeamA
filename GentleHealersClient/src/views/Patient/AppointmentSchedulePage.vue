@@ -106,6 +106,9 @@ const submitting = ref(false)
 const loadError = ref('')
 const scheduleError = ref('')
 const submitError = ref('')
+
+const currentAppointmentRef = ref(null)
+const pageTitleRef = ref(null)
 let scheduleRequest = 0
 
 // ---------- helpers
@@ -205,6 +208,17 @@ const currentAppointmentText = computed(() => {
   return parts ? fill(t.reschedule.currentWhen, parts) : ''
 })
 
+// Full text of the current appointment block, read aloud when the block gets focus
+const currentAppointmentLabel = computed(() =>
+  [
+    t.reschedule.currentHeading,
+    currentAppointmentText.value,
+    [context.value?.specialtyName, context.value?.treatmentDescription].filter(Boolean).join(' - '),
+    noticeText('notice'),
+  ]
+    .filter(Boolean)
+    .join('. ')
+)
 // Fills the notice period (hours from the Setting table, sent by the backend) into a reschedule text
 function noticeText(key) {
   return fill(t.reschedule[key], { hours: context.value?.noticeHours })
@@ -688,16 +702,15 @@ onMounted(loadContext)
           :patient-name="isFollowUpMode ? followUpSummary.patientName : undefined" :previous-appointment-date="isFollowUpMode ? followUpSummary.previousAppointmentDate : undefined
             " :specialty-name="isFollowUpMode ? followUpSummary.specialtyName : undefined" />
 
-        <!-- Reschedule mode: summary of the appointment that is being moved -->
-        <section v-if="isRescheduleMode && context" class="mt-6 rounded-lg border border-slate-200 bg-white p-4"
-          aria-labelledby="current-appointment-heading">
-          <h2 id="current-appointment-heading"
-            class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <section v-if="isRescheduleMode && context" role="group" tabindex="0" :aria-label="currentAppointmentLabel"
+          class="mt-6 rounded-lg border border-slate-200 bg-white p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12356b]">
+          <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">
             {{ t.reschedule.currentHeading }}
           </h2>
           <p class="mt-1 font-semibold">{{ currentAppointmentText }}</p>
           <p class="mt-1 text-sm">
-            {{ context.specialtyName }}<template v-if="context.treatmentDescription"> - {{ context.treatmentDescription }}</template>
+            {{ context.specialtyName }}<template v-if="context.treatmentDescription"> - {{ context.treatmentDescription
+              }}</template>
           </p>
           <p class="mt-2 text-xs text-slate-600">{{ noticeText('notice') }}</p>
         </section>
@@ -773,8 +786,7 @@ onMounted(loadContext)
         </p>
 
         <!-- Actions -->
-        <div class="mt-10 grid grid-cols-1 gap-3"
-          :class="isBlocked ? 'sm:grid-cols-1' : 'sm:grid-cols-[1fr_2fr]'">
+        <div class="mt-10 grid grid-cols-1 gap-3" :class="isBlocked ? 'sm:grid-cols-1' : 'sm:grid-cols-[1fr_2fr]'">
           <button type="button" :disabled="submitting" :aria-label="t.cancelLabel"
             class="rounded-md border border-slate-400 bg-white px-4 py-2.5 text-lg font-bold hover:bg-[#eaf3fc] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12356b]"
             @click="cancel">
@@ -791,8 +803,7 @@ onMounted(loadContext)
 
     <!-- Confirmation modal for record access (AC 2.3.3), only used when booking from a referral -->
     <div v-if="showPrivacyModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-      <div ref="privacyDialogRef" role="dialog" aria-modal="true" tabindex="-1"
-        aria-labelledby="privacy-modal-title"
+      <div ref="privacyDialogRef" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="privacy-modal-title"
         aria-describedby="privacy-modal-text privacy-modal-appointment privacy-modal-note"
         class="w-full max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xl focus:outline-none"
         @keydown="onPrivacyKeydown">
