@@ -67,9 +67,9 @@
         <h2 id="insurance-heading">{{ t.insuranceDetails }}</h2>
         <div class="field-grid">
           <label class="field" for="profile-health-insurer">
-            <span>{{ t.healthInsurer }}</span>
-            <select id="profile-health-insurer" v-model="profile.healthInsurerId">
-              <option :value="null" disabled>{{ t.healthInsurerPlaceholder }}</option>
+            <span>{{ t.healthInsurer }} *</span>
+            <select id="profile-health-insurer" v-model="profile.healthInsurerId" required>
+              <option value="" disabled>{{ t.healthInsurerPlaceholder }}</option>
               <option v-for="insurer in healthInsurers" :key="insurer.healthInsurerId" :value="insurer.healthInsurerId">
                 {{ insurer.name }}
               </option>
@@ -135,7 +135,7 @@ function copyProfile(value) {
     phone: value.phone,
     bsn: value.bsn,
     dateOfBirth: value.dateOfBirth,
-    healthInsurerId: value.healthInsurerId ?? null,
+    healthInsurerId: value.healthInsurerId ?? '',
     policyNumber: value.policyNumber,
   }
 }

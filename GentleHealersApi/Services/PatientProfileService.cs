@@ -33,6 +33,9 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
     public async Task<PatientProfileDto> UpdateProfileAsync(
         int userId, UpdatePatientProfileDto profile, CancellationToken cancellationToken = default)
     {
+        if (profile.HealthInsurerId is not int healthInsurerId)
+            throw new ArgumentException("Kies een zorgverzekeraar uit de lijst.");
+
         await using var connection = await connectionFactory.GetAuthenticatedConnectionAsync(userId);
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         PatientProfileDto updatedProfile;
@@ -40,8 +43,7 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
         try
         {
             await EnsureEmailIsAvailableAsync(connection, transaction, userId, profile.Email, cancellationToken);
-            if (profile.HealthInsurerId is int healthInsurerId)
-                await EnsureHealthInsurerExistsAsync(connection, transaction, healthInsurerId, cancellationToken);
+            await EnsureHealthInsurerExistsAsync(connection, transaction, healthInsurerId, cancellationToken);
 
             await using (var userCommand = new SqlCommand("""
                 UPDATE dbo.AppUser
@@ -61,7 +63,7 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
                 UPDATE dbo.Patient
                 SET Street = @Street, HouseNumber = @HouseNumber, HouseNumberAddition = @Addition,
                     PostalCode = @PostalCode, City = @City, Phone = @Phone, PolicyNumber = @PolicyNumber,
-                    HealthInsurerId = COALESCE(@HealthInsurerId, HealthInsurerId)
+                    HealthInsurerId = @HealthInsurerId
                 WHERE UserId = @UserId;
                 """, connection, transaction))
             {
@@ -73,7 +75,7 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
                 patientCommand.Parameters.Add("@City", SqlDbType.NVarChar, 100).Value = profile.City.Trim();
                 patientCommand.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = profile.Phone.Trim();
                 patientCommand.Parameters.Add("@PolicyNumber", SqlDbType.NVarChar, 50).Value = profile.PolicyNumber.Trim();
-                patientCommand.Parameters.Add("@HealthInsurerId", SqlDbType.Int).Value = (object?)profile.HealthInsurerId ?? DBNull.Value;
+                patientCommand.Parameters.Add("@HealthInsurerId", SqlDbType.Int).Value = healthInsurerId;
                 patientCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
                 if (await patientCommand.ExecuteNonQueryAsync(cancellationToken) != 1)
                     throw new KeyNotFoundException("Het patiëntprofiel kon niet worden gevonden.");
