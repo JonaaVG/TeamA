@@ -141,13 +141,24 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
             INSERT dbo.HealthInsurer(Name) VALUES (@newInsurer);
             DECLARE @newInsurerId int=CONVERT(int,SCOPE_IDENTITY());
 
+            -- BSNs are unique across practices, so the fixture lookup must see all patients.
+            INSERT dbo.AppUser(RoleId,Email,FirstName,LastName,Status)
+            SELECT RoleId,@bsnLookupEmail,N'Test',N'BSN fixture',N'Inactive' FROM dbo.Role WHERE Name=N'SystemAdministrator';
+            IF @@ROWCOUNT <> 1 THROW 51000, 'The fixture needs a system administrator role for the BSN lookup.', 1;
+            DECLARE @bsnLookupUser int=CONVERT(int,SCOPE_IDENTITY());
+            EXEC sys.sp_set_session_context @key=N'UserId', @value=@bsnLookupUser;
+
             DECLARE @bsn char(9);
             SELECT TOP (1) @bsn=options.Bsn
             FROM (VALUES ('999999990'), ('999999989'), ('999999977'), ('999999965'), ('999999953'),
                          ('999999941'), ('999999930'), ('999999929'), ('999999917'), ('999999905')) options(Bsn)
-            WHERE NOT EXISTS (SELECT 1 FROM dbo.Patient existing WHERE existing.Bsn=options.Bsn)
+            WHERE NOT EXISTS (
+                SELECT 1 FROM dbo.Patient existing WITH (UPDLOCK, HOLDLOCK) WHERE existing.Bsn=options.Bsn
+            )
             ORDER BY options.Bsn DESC;
             IF @bsn IS NULL THROW 51000, 'No synthetic BSN is available.', 1;
+
+            EXEC sys.sp_set_session_context @key=N'UserId', @value=@gpUser;
             INSERT dbo.Patient(UserId,PracticeId,Bsn,DateOfBirth,Street,HouseNumber,PostalCode,City,Phone,HealthInsurerId,PolicyNumber)
             VALUES (@patientUser,@practice,@bsn,'19900512',N'Teststraat',1,'1234AB',N'Teststad','0611122233',@firstInsurerId,'12345001');
 
@@ -156,6 +167,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
             """, connection);
         command.Parameters.AddWithValue("@practiceName", $"Profieltest {suffix}");
         command.Parameters.AddWithValue("@gpEmail", $"profile-gp-{suffix}@example.invalid");
+        command.Parameters.AddWithValue("@bsnLookupEmail", $"profile-bsn-lookup-{suffix}@example.invalid");
         command.Parameters.AddWithValue("@email", email);
         command.Parameters.AddWithValue("@hash", BCrypt.Net.BCrypt.HashPassword(TestPassword));
         command.Parameters.AddWithValue("@firstInsurer", firstInsurer);
