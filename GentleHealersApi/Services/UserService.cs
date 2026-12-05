@@ -145,6 +145,62 @@ namespace GentleHealersApi.Services
             }
         }
 
+        public async Task<List<HealthInsurerOptionDto>> GetAvailableHealthInsurersAsync(int creatorUserId)
+        {
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(creatorUserId);
+            using var command = new SqlCommand("""
+                SELECT HealthInsurerId, Name
+                FROM dbo.HealthInsurer
+                ORDER BY Name, HealthInsurerId;
+                """, connection);
+            using var reader = await command.ExecuteReaderAsync();
+
+            var insurers = new List<HealthInsurerOptionDto>();
+            while (await reader.ReadAsync())
+            {
+                insurers.Add(new HealthInsurerOptionDto(reader.GetInt32(0), reader.GetString(1)));
+            }
+
+            return insurers;
+        }
+
+        public async Task<UserCreatedDto> CreateHealthInsurerAccountAsync(
+            CreateUserDto dto, int creatorUserId, int healthInsurerId)
+        {
+            if (!string.Equals(dto.RoleName, "HealthInsurer", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Een zorgverzekeraar kan alleen aan een zorgverzekeraarsaccount worden gekoppeld.");
+            }
+
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(creatorUserId);
+            using var transaction = connection.BeginTransaction();
+
+            try
+            {
+                var createdUser = await CreateUserAsync(dto, connection, transaction);
+                using var command = new SqlCommand("""
+                    INSERT INTO dbo.HealthInsurerUser (UserId, HealthInsurerId)
+                    SELECT @UserId, HealthInsurerId
+                    FROM dbo.HealthInsurer
+                    WHERE HealthInsurerId = @HealthInsurerId;
+                    """, connection, transaction);
+                command.Parameters.AddWithValue("@UserId", createdUser.UserId);
+                command.Parameters.AddWithValue("@HealthInsurerId", healthInsurerId);
+                if (await command.ExecuteNonQueryAsync() != 1)
+                {
+                    throw new ArgumentException("De gekozen zorgverzekeraar bestaat niet.");
+                }
+
+                await transaction.CommitAsync();
+                return createdUser;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
         // Nieuwe overload: commit/rollback gebeurt door de aanroeper
         public async Task<UserCreatedDto> CreateUserAsync(
             CreateUserDto dto, SqlConnection connection, SqlTransaction transaction)

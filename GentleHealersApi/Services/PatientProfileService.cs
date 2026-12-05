@@ -13,6 +13,23 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
         return await ReadProfileAsync(connection, null, userId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PatientProfileHealthInsurerDto>> GetHealthInsurersAsync(
+        int userId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await connectionFactory.GetAuthenticatedConnectionAsync(userId);
+        await using var command = new SqlCommand("""
+            SELECT HealthInsurerId, Name
+            FROM dbo.HealthInsurer
+            ORDER BY Name, HealthInsurerId;
+            """, connection);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var insurers = new List<PatientProfileHealthInsurerDto>();
+        while (await reader.ReadAsync(cancellationToken))
+            insurers.Add(new PatientProfileHealthInsurerDto(reader.GetInt32(0), reader.GetString(1)));
+
+        return insurers;
+    }
+
     public async Task<PatientProfileDto> UpdateProfileAsync(
         int userId, UpdatePatientProfileDto profile, CancellationToken cancellationToken = default)
     {
@@ -23,6 +40,8 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
         try
         {
             await EnsureEmailIsAvailableAsync(connection, transaction, userId, profile.Email, cancellationToken);
+            if (profile.HealthInsurerId is int healthInsurerId)
+                await EnsureHealthInsurerExistsAsync(connection, transaction, healthInsurerId, cancellationToken);
 
             await using (var userCommand = new SqlCommand("""
                 UPDATE dbo.AppUser
@@ -41,7 +60,8 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
             await using (var patientCommand = new SqlCommand("""
                 UPDATE dbo.Patient
                 SET Street = @Street, HouseNumber = @HouseNumber, HouseNumberAddition = @Addition,
-                    PostalCode = @PostalCode, City = @City, Phone = @Phone, PolicyNumber = @PolicyNumber
+                    PostalCode = @PostalCode, City = @City, Phone = @Phone, PolicyNumber = @PolicyNumber,
+                    HealthInsurerId = COALESCE(@HealthInsurerId, HealthInsurerId)
                 WHERE UserId = @UserId;
                 """, connection, transaction))
             {
@@ -53,6 +73,7 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
                 patientCommand.Parameters.Add("@City", SqlDbType.NVarChar, 100).Value = profile.City.Trim();
                 patientCommand.Parameters.Add("@Phone", SqlDbType.NVarChar, 30).Value = profile.Phone.Trim();
                 patientCommand.Parameters.Add("@PolicyNumber", SqlDbType.NVarChar, 50).Value = profile.PolicyNumber.Trim();
+                patientCommand.Parameters.Add("@HealthInsurerId", SqlDbType.Int).Value = (object?)profile.HealthInsurerId ?? DBNull.Value;
                 patientCommand.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
                 if (await patientCommand.ExecuteNonQueryAsync(cancellationToken) != 1)
                     throw new KeyNotFoundException("Het patiëntprofiel kon niet worden gevonden.");
@@ -83,13 +104,24 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
             throw new InvalidOperationException("Dit e-mailadres is al in gebruik. Gebruik een ander e-mailadres.");
     }
 
+    private static async Task EnsureHealthInsurerExistsAsync(
+        SqlConnection connection, SqlTransaction transaction, int healthInsurerId, CancellationToken cancellationToken)
+    {
+        await using var command = new SqlCommand("""
+            SELECT 1 FROM dbo.HealthInsurer WITH (HOLDLOCK) WHERE HealthInsurerId = @HealthInsurerId;
+            """, connection, transaction);
+        command.Parameters.Add("@HealthInsurerId", SqlDbType.Int).Value = healthInsurerId;
+        if (await command.ExecuteScalarAsync(cancellationToken) is null)
+            throw new ArgumentException("Kies een zorgverzekeraar uit de lijst.");
+    }
+
     private static async Task<PatientProfileDto> ReadProfileAsync(
         SqlConnection connection, SqlTransaction? transaction, int userId, CancellationToken cancellationToken)
     {
         await using var command = new SqlCommand("""
             SELECT u.FirstName, u.LastName, u.Email, p.Street, p.HouseNumber,
                    p.HouseNumberAddition, p.PostalCode, p.City, p.Phone, p.Bsn,
-                   p.DateOfBirth, p.PolicyNumber
+                   p.DateOfBirth, p.PolicyNumber, p.HealthInsurerId
             FROM dbo.AppUser u
             INNER JOIN dbo.Patient p ON p.UserId = u.UserId
             WHERE u.UserId = @UserId;
@@ -105,6 +137,7 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
             reader.IsDBNull(4) ? null : reader.GetInt32(4), reader.IsDBNull(5) ? null : reader.GetString(5),
             reader.IsDBNull(6) ? string.Empty : reader.GetString(6), reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
             reader.IsDBNull(8) ? string.Empty : reader.GetString(8), reader.GetString(9),
-            DateOnly.FromDateTime(reader.GetDateTime(10)), reader.IsDBNull(11) ? string.Empty : reader.GetString(11));
+            DateOnly.FromDateTime(reader.GetDateTime(10)), reader.IsDBNull(11) ? string.Empty : reader.GetString(11),
+            reader.IsDBNull(12) ? null : reader.GetInt32(12));
     }
 }

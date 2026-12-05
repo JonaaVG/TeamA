@@ -638,10 +638,6 @@ WHERE a.AppointmentId = @AppointmentId AND p.UserId = @UserId;";
 
 // Fallbacks for when a row is missing in the Setting table
 private const int DefaultChangeCancelNoticeHours = 48;
-private const int DefaultReferralValidityDays = 14;
-
-// AC 2.4.5: hard limit, counted from the creation date of the referral
-private const int MaxReferralMonths = 2;
 
 private sealed record OwnAppointment(
     int AppointmentId, int PatientId, SpecialistRow Specialist, int SpecialtyId, string SpecialtyName,
@@ -791,10 +787,6 @@ public async Task<CancelResult> CancelOwnAppointmentAsync(
     var changeNoticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
     if (!IsOutsideCancellationNotice(appt.Start, changeNoticeHours)) return new(CancelStatus.TooLate);
 
-    // Read before the transaction starts, the connection cannot run other commands inside it
-    var validityDays = await ReadIntSettingAsync(
-        connection, "ReferralValidityDays", DefaultReferralValidityDays, ct);
-
     await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
 
     // AC 2.4.1: setting CancelledAt frees the slot, because the availability queries filter on it.
@@ -831,9 +823,21 @@ WHERE PatientId = @PatientId AND UserId = @UserId AND RevokedAt IS NULL;", conne
         await rev.ExecuteNonQueryAsync(ct);
     }
 
-    // AC 2.4.1 / 2.4.5: make the treatment code available again, within the hard limit
-    var reopened = appt.ReferralTreatmentId is int referralTreatmentId &&
-                   await TryReopenReferralTreatmentAsync(connection, tx, referralTreatmentId, validityDays, ct);
+    // The trigger reopens an eligible treatment and updates its deadline atomically.
+    var reopened = false;
+    if (appt.ReferralTreatmentId is int referralTreatmentId)
+    {
+        await using var treatment = new SqlCommand("""
+            SELECT 1
+            FROM dbo.ReferralTreatment rt
+            JOIN dbo.Referral r ON r.ReferralId = rt.ReferralId
+            WHERE rt.ReferralTreatmentId = @ReferralTreatmentId
+              AND rt.Status = 'Open'
+              AND r.ExpiresAt > dbo.GetLocalTime();
+            """, connection, tx);
+        treatment.Parameters.AddWithValue("@ReferralTreatmentId", referralTreatmentId);
+        reopened = await treatment.ExecuteScalarAsync(ct) is not null;
+    }
 
     await tx.CommitAsync(ct);
 
@@ -871,59 +875,6 @@ SELECT
     if (past > 0) return AccessDecision.AskPatient;          // earlier appointments: patient chooses
     if (upcoming > 0) return AccessDecision.Keep;            // another appointment is still planned: active relation
     return AccessDecision.RevokeAutomatically;               // first and only appointment: revoke directly
-}
-
-// AC 2.4.5: reopen the treatment with a new validity period (ReferralValidityDays), unless the hard limit has passed.
-// Returns true when reopened. When the limit has passed, the treatment is set to 'Cancelled'.
-
-private static async Task<bool> TryReopenReferralTreatmentAsync(
-    SqlConnection conn, SqlTransaction tx, int referralTreatmentId, int validityDays, CancellationToken ct)
-{
-    // The limit is counted from the creation of the referral, not from the last booking,
-    // so booking and cancelling over and over cannot extend the period.
-    const string reopenSql = @"
-UPDATE rt
-SET rt.Status = 'Open'
-FROM ReferralTreatment rt
-JOIN Referral r ON r.ReferralId = rt.ReferralId
-WHERE rt.ReferralTreatmentId = @ReferralTreatmentId
-  AND rt.Status = 'Scheduled'
-  AND DATEADD(MONTH, @MaxMonths, r.CreatedAt) > dbo.GetLocalTime();";
-
-    await using (var reopen = new SqlCommand(reopenSql, conn, tx))
-    {
-        reopen.Parameters.AddWithValue("@ReferralTreatmentId", referralTreatmentId);
-        reopen.Parameters.AddWithValue("@MaxMonths", MaxReferralMonths);
-
-        if (await reopen.ExecuteNonQueryAsync(ct) == 1)
-        {
-            // New expiry: Setting 'ReferralValidityDays' from now, but never later than the hard limit
-            const string extendSql = @"
-UPDATE r
-SET r.ExpiresAt = CASE
-        WHEN DATEADD(DAY, @Days, dbo.GetLocalTime()) < DATEADD(MONTH, @MaxMonths, r.CreatedAt)
-            THEN DATEADD(DAY, @Days, dbo.GetLocalTime())
-        ELSE DATEADD(MONTH, @MaxMonths, r.CreatedAt) END
-FROM Referral r
-JOIN ReferralTreatment rt ON rt.ReferralId = r.ReferralId
-WHERE rt.ReferralTreatmentId = @ReferralTreatmentId;";
-
-            await using var extend = new SqlCommand(extendSql, conn, tx);
-            extend.Parameters.AddWithValue("@ReferralTreatmentId", referralTreatmentId);
-            extend.Parameters.AddWithValue("@MaxMonths", MaxReferralMonths);
-            extend.Parameters.AddWithValue("@Days", validityDays);
-            await extend.ExecuteNonQueryAsync(ct);
-            return true;
-        }
-    }
-
-    // Hard limit passed: the treatment can no longer be planned
-    await using var close = new SqlCommand(@"
-UPDATE ReferralTreatment SET Status = 'Cancelled'
-WHERE ReferralTreatmentId = @ReferralTreatmentId AND Status = 'Scheduled';", conn, tx);
-    close.Parameters.AddWithValue("@ReferralTreatmentId", referralTreatmentId);
-    await close.ExecuteNonQueryAsync(ct);
-    return false;
 }
 
 // Same lock as in BookAsync. You can replace the inline block in BookAsync with a call to this method.

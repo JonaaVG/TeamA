@@ -66,6 +66,15 @@
       <section class="form-section insurance-section" aria-labelledby="insurance-heading">
         <h2 id="insurance-heading">{{ t.insuranceDetails }}</h2>
         <div class="field-grid">
+          <label class="field" for="profile-health-insurer">
+            <span>{{ t.healthInsurer }}</span>
+            <select id="profile-health-insurer" v-model="profile.healthInsurerId">
+              <option :value="null" disabled>{{ t.healthInsurerPlaceholder }}</option>
+              <option v-for="insurer in healthInsurers" :key="insurer.healthInsurerId" :value="insurer.healthInsurerId">
+                {{ insurer.name }}
+              </option>
+            </select>
+          </label>
           <label class="field" for="profile-policy-number">
             <span>{{ t.policyNumber }} *</span>
             <input id="profile-policy-number" v-model.trim="profile.policyNumber" type="text" maxlength="50" required />
@@ -95,10 +104,11 @@
 <script setup>
 import { nextTick, onMounted, ref } from 'vue'
 import t from '@/features/patientProfile/nl.json'
-import { getPatientProfile, updatePatientProfile } from '@/services/patientProfile'
+import { getPatientProfile, getPatientProfileHealthInsurers, updatePatientProfile } from '@/services/patientProfile'
 
 const profile = ref(null)
 const savedProfile = ref(null)
+const healthInsurers = ref([])
 const isLoading = ref(true)
 const isSaving = ref(false)
 const errorMessage = ref('')
@@ -125,6 +135,7 @@ function copyProfile(value) {
     phone: value.phone,
     bsn: value.bsn,
     dateOfBirth: value.dateOfBirth,
+    healthInsurerId: value.healthInsurerId ?? null,
     policyNumber: value.policyNumber,
   }
 }
@@ -160,7 +171,8 @@ async function loadProfile() {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    const patientProfile = await getPatientProfile()
+    const [patientProfile, insurers] = await Promise.all([getPatientProfile(), getPatientProfileHealthInsurers()])
+    healthInsurers.value = insurers
     profile.value = copyProfile(patientProfile)
     savedProfile.value = copyProfile(patientProfile)
   } catch {
@@ -195,6 +207,7 @@ async function saveProfile() {
       postalCode: profile.value.postalCode,
       city: profile.value.city,
       phone: profile.value.phone,
+      healthInsurerId: profile.value.healthInsurerId,
       policyNumber: profile.value.policyNumber,
     })
     profile.value = copyProfile(updated)

@@ -12,4 +12,7 @@ public sealed record PatientProfileDto(
     string Phone,
     string Bsn,
     DateOnly DateOfBirth,
-    string PolicyNumber);
+    string PolicyNumber,
+    int? HealthInsurerId = null);
+
+public sealed record PatientProfileHealthInsurerDto(int HealthInsurerId, string Name);

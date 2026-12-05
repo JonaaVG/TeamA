@@ -17,6 +17,8 @@
   "houseNumberAddition": "Toevoeging",
   "postalCode": "Postcode",
   "city": "Stad",
+  "healthInsurer": "Zorgverzekeraar",
+  "healthInsurerPlaceholder": "Kies een zorgverzekeraar",
   "policyNumber": "Polisnummer",
   "requiredFields": "* Verplichte velden",
   "save": "Opslaan",

@@ -24,5 +24,9 @@ namespace GentleHealersApi.DTOs.User
         /// <summary>Required only when RoleName is GeneralPractitioner.</summary>
         [Range(1, int.MaxValue)]
         public int? PracticeId { get; set; }
+
+        /// <summary>Required only when RoleName is HealthInsurer.</summary>
+        [Range(1, int.MaxValue)]
+        public int? HealthInsurerId { get; set; }
     }
 }

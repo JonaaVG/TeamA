@@ -20,8 +20,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
     private static readonly By EmailField = By.Id("account-email");
     private static readonly By RoleField = By.Id("account-role");
     private static readonly By SubmitButton = By.CssSelector(".account-form button[type='submit']");
-    private static readonly By InsurerField = By.XPath(
-        "//label[contains(normalize-space(.), 'Zorgverzekeraar')]//*[self::button[@role='combobox'] or self::select]");
+    private static readonly By InsurerField = By.Id("account-insurer");
 
     private static readonly RoleChoice GeneralPractitioner = new("GeneralPractitioner", "Huisarts");
     private static readonly RoleChoice Specialist = new("Specialist", "Specialist");
@@ -69,6 +68,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         var secondInsurer = CreateInsurer(db);
         var email = TestEmail();
 
+        Open(AccountPath);
         FillAccount(email);
         SelectRole(HealthInsurer);
         SelectOption(InsurerField, firstInsurer.Name, requiredAdditionalOption: secondInsurer.Name);
@@ -110,6 +110,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         _ = CreateInsurer(db);
         var email = TestEmail();
 
+        Open(AccountPath);
         FillAccount(email);
         SelectRole(HealthInsurer);
         _ = FindVisible(InsurerField);
@@ -134,6 +135,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         var specialty = CreateSpecialty(db);
         var email = TestEmail();
 
+        Open(AccountPath);
         FillAccount(email);
         SelectRole(HealthInsurer);
         SelectOption(InsurerField, insurer.Name);
@@ -156,6 +158,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         var specialty = CreateSpecialty(db);
         CreateActiveAccount(db, Nurse.Name, email, TestPassword());
 
+        Open(AccountPath);
         FillAccount(email);
         SelectRole(Specialist);
         SelectOption(By.Id("account-specialty"), specialty);
@@ -174,6 +177,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         var practice = CreatePractice(db);
         var email = TestEmail();
 
+        Open(AccountPath);
         FillAccount(email);
         SelectRole(GeneralPractitioner);
         SelectOption(By.Id("account-practice"), practice);
@@ -259,6 +263,8 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
             (option.Text.Trim() == label || option.Text.Trim() == alternativeLabel));
         Assert.IsNotNull(selected, $"The list must include {label}.");
         selected.Click();
+        Wait.Until(driver => driver.FindElements(selector).Any(element =>
+            element.GetDomAttribute("aria-expanded") == "false"));
     }
 
     private IWebElement FindVisible(By selector, bool requireEnabled = false) =>
@@ -275,8 +281,23 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
     private void SubmitAndConfirm(string email)
     {
         ClickSubmit();
-        Wait.Until(driver => driver.FindElements(By.CssSelector(".account-card [role='status']"))
-            .Any(element => element.Displayed && element.Text.Contains(email, StringComparison.OrdinalIgnoreCase)));
+        try
+        {
+            var feedback = Wait.Until(driver => driver
+                .FindElements(By.CssSelector(".account-card [role='status'], .account-card [role='alert']"))
+                .FirstOrDefault(element => element.Displayed && element.Text.Trim().Length > 0))!;
+            Assert.AreEqual("status", feedback.GetDomAttribute("role"), $"Account submission returned: {feedback.Text}");
+            StringAssert.Contains(feedback.Text.ToLowerInvariant(), email.ToLowerInvariant());
+        }
+        catch (WebDriverTimeoutException)
+        {
+            var invalidFields = Browser.FindElements(By.CssSelector(".account-form input:invalid"))
+                .Select(element => element.GetDomAttribute("id")).ToArray();
+            var detail = invalidFields.Length > 0
+                ? $" Browser validation failed for: {string.Join(", ", invalidFields)}."
+                : " There was no visible error message.";
+            Assert.Fail($"The account submission did not show a confirmation.{detail}");
+        }
     }
 
     private Uri ReadActivationLink(string email)

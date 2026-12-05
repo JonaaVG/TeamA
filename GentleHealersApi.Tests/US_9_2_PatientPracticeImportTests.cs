@@ -150,10 +150,13 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
                 JOIN dbo.Role AS role ON role.RoleId = account.RoleId
                 JOIN dbo.Patient AS patient ON patient.UserId = account.UserId
                 JOIN dbo.GeneralPractitionerPractice AS practice ON practice.PracticeId = patient.PracticeId
+                JOIN dbo.HealthInsurer AS insurer ON insurer.HealthInsurerId = patient.HealthInsurerId
                 WHERE account.Email = @Email AND account.Status = N'Invited' AND role.Name = N'Patient'
-                    AND practice.Email = @PracticeEmail AND patient.Bsn = @Bsn;
-                """, ("@Email", patient["E-mailadres"]), ("@PracticeEmail", file.Practice["Praktijk e-mailadres"]), ("@Bsn", patient["BSN"]));
-            Assert.AreEqual(1, linkedCount, "Each imported patient account must belong to the imported practice.");
+                    AND practice.Email = @PracticeEmail AND patient.Bsn = @Bsn
+                    AND insurer.Name = @Insurer AND patient.PolicyNumber = @PolicyNumber;
+                """, ("@Email", patient["E-mailadres"]), ("@PracticeEmail", file.Practice["Praktijk e-mailadres"]),
+                ("@Bsn", patient["BSN"]), ("@Insurer", patient["Zorgverzekeraar"]), ("@PolicyNumber", patient["Polisnummer"]));
+            Assert.AreEqual(1, linkedCount, "Each imported patient must have the imported practice, insurer and policy number.");
         }
 
         Assert.AreEqual("2", Browser.FindElement(By.CssSelector("#result-counts div:nth-of-type(2) dd")).Text);

@@ -15,10 +15,6 @@ public static class AppointmentRoles
 
 public class AppointmentService : IAppointmentService
 {
-    // AC 2.4.5: a treatment code only returns to the open referral within this absolute limit,
-    // counted from Referral.CreatedAt (the AC text also mentions 2 weeks; confirm which one applies)
-    private const int MaxAbsoluteMonths = 2;
-
     // Fallback notice period in hours if ChangeCancelNoticeHours is missing or invalid in dbo.Setting
     private const int DefaultChangeCancelNoticeHours = 48;
 
@@ -46,7 +42,13 @@ SELECT a.AppointmentId, a.ReferralTreatmentId, a.PatientId, a.SpecialistId, a.Fo
             SELECT 1 FROM dbo.Appointment prev
             WHERE prev.PatientId = a.PatientId AND prev.SpecialistId = a.SpecialistId
               AND prev.Status = 'Completed' AND prev.AppointmentId <> a.AppointmentId)
-            THEN 1 ELSE 0 END AS HasPriorCompleted
+            THEN 1 ELSE 0 END AS HasPriorCompleted,
+       CASE WHEN EXISTS (
+            SELECT 1 FROM dbo.Appointment planned
+            WHERE planned.PatientId = a.PatientId AND planned.SpecialistId = a.SpecialistId
+              AND planned.AppointmentId <> a.AppointmentId
+              AND planned.Status = 'Not completed' AND planned.CancelledAt IS NULL)
+            THEN 1 ELSE 0 END AS HasOtherPlanned
 FROM dbo.Appointment a
 LEFT JOIN dbo.Patient p ON p.PatientId = a.PatientId          -- LEFT: row-level security may hide the patient
 LEFT JOIN dbo.AppUser pu ON pu.UserId = p.UserId
@@ -61,7 +63,7 @@ LEFT JOIN dbo.ReferralTreatment rt ON rt.ReferralTreatmentId = a.ReferralTreatme
         int Id, int? ReferralTreatmentId, int PatientId, int SpecialistId, int? FollowUpAppointmentId,
         DateTime StartTime, DateTime EndTime, string Status,
         string PatientName, string SpecialistName, string SpecialtyName, string LocationName,
-        string? ReferrerNote, bool HasPriorCompleted);
+        string? ReferrerNote, bool HasPriorCompleted, bool HasOtherPlanned);
 
     private sealed record Viewer(int UserId, string Role, int? PatientId, int? SpecialistId);
 
@@ -79,7 +81,8 @@ LEFT JOIN dbo.ReferralTreatment rt ON rt.ReferralTreatmentId = a.ReferralTreatme
         r.GetString(10),
         r.GetString(11),
         r.IsDBNull(12) ? null : r.GetString(12),
-        r.GetInt32(13) == 1);
+        r.GetInt32(13) == 1,
+        r.GetInt32(14) == 1);
 
     private async Task<TimeSpan> GetCancelLimitAsync(SqlConnection conn, SqlTransaction? tx = null)
     {
@@ -311,7 +314,7 @@ ORDER BY FromTime", conn))
 
         // AC 5.1.2 / 2.4.4: access is revoked automatically without a prior completed appointment;
         // with one, only the patient is asked
-        var revokesAutomatically = canCancel && !a.HasPriorCompleted;
+        var revokesAutomatically = canCancel && !a.HasPriorCompleted && !a.HasOtherPlanned;
         var asksRevokeAccess = canCancel && isOwnPatient && a.HasPriorCompleted;
 
         return new AppointmentActionsDto(
@@ -347,7 +350,7 @@ ORDER BY FromTime", conn))
         if (!actions.CanCancel)
             throw new AppointmentRuleException(CancelBlockedMessage(actions, viewer, cancelLimit.TotalHours));
 
-        // 1. Cancel; the Status = 'Not completed' condition protects against a concurrent change
+        // The database trigger reopens eligible treatments in this transaction. The Status = 'Not completed' condition protects against a concurrent change
         await using (var cmd = new SqlCommand(@"
 UPDATE dbo.Appointment
 SET Status = 'Cancelled', CancelledAt = dbo.GetLocalTime(), CancelledByUserId = @userId
@@ -359,21 +362,7 @@ WHERE AppointmentId = @id AND Status = 'Not completed' AND CancelledAt IS NULL",
                 throw new AppointmentRuleException("Deze afspraak is intussen gewijzigd. Vernieuw de pagina.");
         }
 
-        // 2. Treatment code returns to the open referral, but only within the absolute limit
-        if (row.ReferralTreatmentId is not null)
-        {
-            await using var cmd = new SqlCommand(@"
-UPDATE rt
-SET rt.Status = CASE WHEN dbo.GetLocalTime() <= DATEADD(MONTH, @months, r.CreatedAt) THEN 'Open' ELSE 'Closed' END
-FROM dbo.ReferralTreatment rt
-JOIN dbo.Referral r ON r.ReferralId = rt.ReferralId
-WHERE rt.ReferralTreatmentId = @referralTreatmentId AND rt.Status = 'Scheduled'", conn, tx);
-            cmd.Parameters.AddWithValue("@months", MaxAbsoluteMonths);
-            cmd.Parameters.AddWithValue("@referralTreatmentId", row.ReferralTreatmentId.Value);
-            await cmd.ExecuteNonQueryAsync();
-        }
-
-        // 3. Look up the patient for the cancellation e-mail BEFORE access is revoked (row-level security)
+        // Look up the patient for the cancellation e-mail BEFORE access is revoked (row-level security)
         string? patientEmail = null;
         await using (var cmd = new SqlCommand(@"
 SELECT u.Email FROM dbo.Patient p JOIN dbo.AppUser u ON u.UserId = p.UserId
@@ -383,7 +372,7 @@ WHERE p.PatientId = @patientId", conn, tx))
             patientEmail = await cmd.ExecuteScalarAsync() as string;
         }
 
-        // 4. Dossier access: automatic without prior completed appointment, otherwise only if the patient chose so
+        // Dossier access: automatic without prior completed appointment, otherwise only if the patient chose so
         var force = viewer.Role == AppointmentRoles.Patient && revokeAccess && row.HasPriorCompleted;
         var revoke = !row.HasPriorCompleted || force;
         if (revoke)

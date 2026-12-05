@@ -185,6 +185,10 @@ const roleMenuSections = computed(() => {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
       },
+      {
+        label: 'Gebruikersbeheer',
+        items: [{ label: 'Account aanmaken', to: '/beheer/accounts/aanmaken' }],
+      },
     ],
     Patient: [
       {

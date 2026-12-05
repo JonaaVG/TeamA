@@ -190,7 +190,7 @@ const routes = [
     component: () => import('../views/Systemadministrator/AccountManagementPage.vue'),
     meta: {
       auth: true,
-      roles: ['SystemAdministrator'],
+      roles: ['SystemAdministrator', 'AdministrativeStaff'],
     }
   },
   {
