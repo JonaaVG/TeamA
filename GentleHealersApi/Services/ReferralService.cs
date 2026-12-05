@@ -23,7 +23,7 @@ namespace GentleHealersApi.Services
         /// <returns>A list of the created referral treatment IDs.</returns>
         /// <exception cref="ArgumentException"></exception>
         public async Task<CreateReferralsResult> CreateReferralsAsync(
-    int patientId, IReadOnlyList<CreateReferralItemDto> items, int practitionerUserId)
+            int patientId, IReadOnlyList<CreateReferralItemDto> items, int practitionerUserId)
         {
             // Validation checks
             if (items.Count == 0)
@@ -121,5 +121,61 @@ namespace GentleHealersApi.Services
                 throw;
             }
         }
+
+        /// <summary>
+        /// Gets the open referral treatments of a patient that have not expired yet.
+        /// </summary>
+        /// <param name="userId">The user ID of the authenticated patient.</param>
+        /// <returns>A list of referral treatments that can still be scheduled.</returns>
+        /// <summary>
+        /// Gets the open referral treatments of a patient that have not expired yet.
+        /// </summary>
+        /// <param name="userId">The user ID of the authenticated patient (from the claim).</param>
+        /// <returns>A list of referral treatments that can still be scheduled.</returns>
+        public async Task<List<ReferralOverviewDto>> GetOpenReferralsAsync(int userId)
+        {
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+            // The patient is resolved from the user ID, so a user can only ever see their own referrals
+            using var cmd = new SqlCommand(@"
+        SELECT
+            rt.ReferralTreatmentId,
+            r.CreatedAt,
+            s.Name                              AS Department,
+            tc.Description                      AS TreatmentDescription,
+            gpu.FirstName + ' ' + gpu.LastName  AS GeneralPractitionerName,
+            r.ExpiresAt
+        FROM dbo.Patient p
+        JOIN dbo.Referral r             ON r.PatientId = p.PatientId
+        JOIN dbo.ReferralTreatment rt   ON rt.ReferralId = r.ReferralId
+        JOIN dbo.TreatmentCode tc       ON tc.TreatmentCodeId = rt.TreatmentCodeId
+        JOIN dbo.Specialty s            ON s.SpecialtyId = tc.SpecialtyId
+        JOIN dbo.GeneralPractitioner gp ON gp.GeneralPractitionerId = r.GeneralPractitionerId
+        JOIN dbo.AppUser gpu            ON gpu.UserId = gp.UserId
+        WHERE p.UserId = @UserId
+          AND rt.Status = 'Open'
+          AND r.ExpiresAt > CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'W. Europe Standard Time' AS DATETIME2)
+        ORDER BY r.ExpiresAt, rt.ReferralTreatmentId", connection);
+
+            cmd.Parameters.AddWithValue("@UserId", userId);
+
+            var referrals = new List<ReferralOverviewDto>();
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                referrals.Add(new ReferralOverviewDto
+                {
+                    ReferralTreatmentId = reader.GetInt32(0),
+                    CreatedAt = reader.GetDateTime(1),
+                    Department = reader.GetString(2),
+                    TreatmentDescription = reader.GetString(3),
+                    GeneralPractitionerName = reader.GetString(4),
+                    ExpiresAt = reader.GetDateTime(5)
+                });
+            }
+
+            return referrals;
+        }
+
     }
 }

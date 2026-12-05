@@ -1,0 +1,4 @@
+﻿Praktijknaam;Praktijk e-mailadres;Praktijkadres;Praktijk postcode;Praktijk plaats;Praktijk telefoonnummer;Voornaam;Achternaam;Geboortedatum;BSN;E-mailadres;Telefoonnummer;Adres;Postcode;Woonplaats;Zorgverzekeraar;Polisnummer
+US9.2 Dummy Praktijk CSV 03;practice.us92.csv03@example.test;Csvweg 7;3011AA;Rotterdam;0101234503;Noor;Dummy;03-09-1991;987650051;noor.us92.csv03@example.test;0612345621;Csvstraat 8;3011AB;Rotterdam;Zorg & Zekerheid Nederland;DUMMY-92-CSV-01
+;;;;;;Finn;Test;17-01-1983;987650063;finn.us92.csv03@example.test;0612345622;Csvstraat 9;3011AC;Rotterdam;Zorg & Zekerheid Nederland;DUMMY-92-CSV-02
+;;;;;;Lotte;Test;22-05-1990;987650099;lotte.us92.csv03@example.test;0612345623;Csvstraat 10;3011AC;Rotterdam;Zorg & Zekerheid Nederland;DUMMY-92-CSV-03

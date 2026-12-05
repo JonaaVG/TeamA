@@ -46,6 +46,7 @@ namespace GentleHealersApi.Services.Email
                 EmailType.Activation => Activation(r, culture, isPatient),
                 EmailType.PasswordReset => PasswordReset(r, culture),
                 EmailType.Referral => Referral(r, culture),
+                EmailType.AppointmentConfirmation => AppointmentConfirmation(r, culture),
                 _ => throw new ArgumentOutOfRangeException(nameof(r), $"Onbekend e-mailtype: {r.Type}")
             };
         }
@@ -155,6 +156,54 @@ namespace GentleHealersApi.Services.Email
             var text = $"{greeting}\n\n{intro}\n\n{extra}{r.Link}\n\n{footer}";
 
             return (subject, html, text);
+        }
+
+        /// <summary>
+        /// Generates the subject, HTML body, and plain text body for an appointment confirmation email.
+        /// Shows date, time, department, specialist, address and the standard preparation instructions.
+        /// </summary>
+        private static (string, string, string) AppointmentConfirmation(EmailRequest r, CultureInfo c)
+        {
+            var a = r.Appointment
+                ?? throw new ArgumentException("Appointment details are required for a confirmation email.", nameof(r));
+
+            var date = a.Start.ToString("dddd d MMMM yyyy", c);
+            var time = $"{a.Start.ToString("HH:mm", c)} - {a.End.ToString("HH:mm", c)}";
+            var preparation = string.IsNullOrWhiteSpace(a.PreparationNote)
+                ? T(c, "AppointmentConfirmation_NoPreparation")
+                : a.PreparationNote.Trim();
+
+            var rows = new (string Label, string Value)[]
+            {
+        (T(c, "AppointmentConfirmation_Date"), date),
+        (T(c, "AppointmentConfirmation_Time"), time),
+        (T(c, "AppointmentConfirmation_Department"), a.SpecialtyName),
+        (T(c, "AppointmentConfirmation_Specialist"), a.SpecialistName),
+        (T(c, "AppointmentConfirmation_Location"), $"{a.LocationName}, {a.Address}")
+            };
+
+            var rowsHtml = string.Concat(rows.Select(row =>
+                $"<tr><td style=\"padding:4px 16px 4px 0;color:#64748b\">{WebUtility.HtmlEncode(row.Label)}</td>" +
+                $"<td style=\"padding:4px 0;font-weight:bold\">{WebUtility.HtmlEncode(row.Value)}</td></tr>"));
+
+            var preparationTitle = T(c, "AppointmentConfirmation_Preparation");
+            var extraHtml =
+                $"<table style=\"margin:16px 0;font-size:15px\">{rowsHtml}</table>" +
+                $"<p style=\"font-weight:bold;margin:20px 0 4px\">{WebUtility.HtmlEncode(preparationTitle)}</p>" +
+                $"<p style=\"margin:0\">{WebUtility.HtmlEncode(preparation).Replace("\n", "<br>")}</p>";
+
+            var extraText =
+                string.Join("\n", rows.Select(row => $"{row.Label}: {row.Value}")) +
+                $"\n\n{preparationTitle}\n{preparation}";
+
+            return Compose(r, c,
+                T(c, "AppointmentConfirmation_Subject"),
+                T(c, "AppointmentConfirmation_Title"),
+                T(c, "AppointmentConfirmation_Intro"),
+                T(c, "AppointmentConfirmation_Button"),
+                T(c, "AppointmentConfirmation_Footer"),
+                extraHtml,
+                extraText);
         }
     }
 }

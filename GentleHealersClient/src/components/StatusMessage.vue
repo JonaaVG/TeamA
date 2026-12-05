@@ -34,9 +34,16 @@ defineProps({
 }
 
 /* Keep the live region mounted when empty so assistive technology can announce later updates. */
-.message-empty {
+.message.message-empty {
   margin: 0;
   padding: 0;
+  line-height: 0;
+  height: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+  color: transparent;
+  border: 0;
 }
 
 .success {

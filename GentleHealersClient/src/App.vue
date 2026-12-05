@@ -28,7 +28,7 @@
           <div class="nav-submenu">
             <RouterLink
               v-for="item in section.items"
-              :key="item.to"
+              :key="item.label"
               class="nav-menu-link"
               :to="item.to"
               @click="close"
@@ -38,6 +38,7 @@
           </div>
         </details>
 
+        <!-- Temporarily hidden: this duplicates the patient referral link in the expandable menu.
         <RouterLink
           v-if="userRole === 'Patient'"
           class="nav-menu-link"
@@ -46,6 +47,7 @@
         >
           {{ referralBookingText.title }}
         </RouterLink>
+        -->
 
         <RouterLink
           v-if="userRole === 'Specialist'"
@@ -91,6 +93,7 @@ import { useRoute, useRouter } from 'vue-router'
 import TopNavigation from '@/components/TopNavigation.vue'
 import referralBookingText from '@/features/referralBooking/nl.json'
 import specialistAppointmentsText from '@/features/specialistAppointments/nl.json'
+import patientPracticeImportText from '@/features/patientPracticeImport/nl.json'
 import { canImportTreatmentCodes } from '@/features/treatmentCodes/access'
 import nl from '@/features/treatmentCodes/nl.json'
 import { parseJwt } from '@/services/JwtParser.js'
@@ -129,13 +132,20 @@ const profileName = computed(() => {
   // the API includes name claims or provides a current-user endpoint.
   return fullName || claims.value?.email || 'Gebruiker'
 })
-
 const roleMenuSections = computed(() => {
   const menus = {
     SystemAdministrator: [
       {
         label: 'Gebruikersbeheer',
-        items: [{ label: 'Rollen en rechten', to: '/rol/management' }],
+        items: [
+          { label: 'Account aanmaken', to: '/beheer/accounts/aanmaken' },
+          { label: 'Rollen en rechten', to: '/rol/management' },
+          { label: patientPracticeImportText.title, to: '/beheer/praktijk-patienten/importeren' },
+        ],
+      },
+      {
+        label: 'Locaties',
+        items: [{ label: 'Locaties beheren', to: '/admin/locaties' }],
       },
     ],
     GeneralPractitioner: [
@@ -156,11 +166,21 @@ const roleMenuSections = computed(() => {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
       },
+      {
+        label: 'Specialist',
+        items: [{ label: 'Google calendar koppelen', to: '/specialist/agenda-koppeling' }],
+      },
     ],
     AdministrativeStaff: [
       {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
+      },
+    ],
+    Patient: [
+      {
+        label: 'Doorverwijzingen',
+        items: [{ label: 'Doorverwijzingen', to: '/patient/doorverwijzingen' }],
       },
     ]
   }

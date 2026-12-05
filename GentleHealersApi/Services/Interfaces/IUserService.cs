@@ -13,6 +13,14 @@ namespace GentleHealersApi.Services.Interfaces
         /// <returns>The created user data transfer object.</returns>
         Task<UserCreatedDto> CreateUserAsync(CreateUserDto dto, int practitionerUserId);
 
+        /// <summary>Creates a Specialist account and its specialty link atomically.</summary>
+        Task<UserCreatedDto> CreateSpecialistAccountAsync(
+            CreateUserDto dto, int administratorUserId, int specialtyId);
+
+        /// <summary>Creates a GeneralPractitioner account and links it to an existing practice atomically.</summary>
+        Task<UserCreatedDto> CreateGeneralPractitionerAccountAsync(
+            CreateUserDto dto, int administratorUserId, int practiceId);
+
         Task<UserCreatedDto> CreateUserAsync(
             CreateUserDto dto, SqlConnection connection, SqlTransaction transaction);
 

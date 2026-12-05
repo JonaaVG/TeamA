@@ -1,0 +1,44 @@
+{
+  "locations": {
+    "title": "Locatiebeheer",
+    "loading": "Locaties laden...",
+    "loadError": "De locaties konden niet worden geladen.",
+    "retry": "Opnieuw proberen",
+    "listLabel": "Locaties",
+    "empty": "Er zijn geen locaties.",
+    "details": "Locatiegegevens",
+    "openingHours": "Openingstijden",
+    "closed": "Gesloten",
+    "from": "Van",
+    "until": "Tot",
+    "save": "Opslaan",
+    "saving": "Opslaan...",
+    "cancel": "Annuleren",
+    "saved": "De wijzigingen zijn opgeslagen.",
+    "saveError": "Opslaan is mislukt. Probeer het opnieuw.",
+    "discardConfirm": "Je hebt niet-opgeslagen wijzigingen. Wil je deze verwerpen?",
+    "fields": {
+      "name": "Naam",
+      "street": "Straat",
+      "houseNumber": "Huisnummer",
+      "houseNumberAddition": "Toevoeging",
+      "postalCode": "Postcode",
+      "city": "Plaats"
+    },
+    "errors": {
+      "required": "Dit veld is verplicht.",
+      "postalCode": "Vul een geldige postcode in, bijvoorbeeld 1234 AB.",
+      "timesRequired": "Vul een openings- en sluitingstijd in.",
+      "closingAfterOpening": "De sluitingstijd moet na de openingstijd liggen."
+    },
+    "days": {
+      "mon": "Maandag",
+      "tue": "Dinsdag",
+      "wed": "Woensdag",
+      "thu": "Donderdag",
+      "fri": "Vrijdag",
+      "sat": "Zaterdag",
+      "sun": "Zondag"
+    }
+  }
+}

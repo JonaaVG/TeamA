@@ -6,8 +6,8 @@ const refer = { key: 'refer', icon: Send, route: 'patient-referral' }
 
 // For when the pages get implemented
 // GeneralPractitioner: [refer, viewDossier, addToDossier],
+//   Nurse: [addToDossier],
 export const patientActionsByRole = {
   GeneralPractitioner: [refer],
-//   Nurse: [addToDossier],
 //   Specialist: [viewDossier, addToDossier],
 }

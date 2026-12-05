@@ -33,6 +33,118 @@ namespace GentleHealersApi.Services
             }
         }
 
+        /// <summary>
+        /// Creates the user, activation token, Specialist row, and selected specialty link
+        /// in one transaction so a failure cannot leave a partial Specialist account.
+        /// </summary>
+        public async Task<UserCreatedDto> CreateSpecialistAccountAsync(
+            CreateUserDto dto, int administratorUserId, int specialtyId)
+        {
+            if (!string.Equals(dto.RoleName, "Specialist", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Een specialisme kan alleen aan een Specialist-account worden gekoppeld.");
+            }
+
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(administratorUserId);
+            using var transaction = connection.BeginTransaction();
+
+            try
+            {
+                await using (var specialtyCommand = new SqlCommand(
+                    "SELECT 1 FROM dbo.Specialty WHERE SpecialtyId = @SpecialtyId",
+                    connection,
+                    transaction))
+                {
+                    specialtyCommand.Parameters.AddWithValue("@SpecialtyId", specialtyId);
+                    if (await specialtyCommand.ExecuteScalarAsync() is null)
+                    {
+                        throw new ArgumentException("Het gekozen specialisme bestaat niet.");
+                    }
+                }
+
+                var createdUser = await CreateUserAsync(dto, connection, transaction);
+
+                int specialistId;
+                await using (var specialistCommand = new SqlCommand(
+                    "INSERT INTO dbo.Specialist (UserId) OUTPUT INSERTED.SpecialistId VALUES (@UserId)",
+                    connection,
+                    transaction))
+                {
+                    specialistCommand.Parameters.AddWithValue("@UserId", createdUser.UserId);
+                    specialistId = Convert.ToInt32(await specialistCommand.ExecuteScalarAsync());
+                }
+
+                await using (var linkCommand = new SqlCommand(
+                    "INSERT INTO dbo.SpecialistSpecialty (SpecialistId, SpecialtyId) VALUES (@SpecialistId, @SpecialtyId)",
+                    connection,
+                    transaction))
+                {
+                    linkCommand.Parameters.AddWithValue("@SpecialistId", specialistId);
+                    linkCommand.Parameters.AddWithValue("@SpecialtyId", specialtyId);
+                    await linkCommand.ExecuteNonQueryAsync();
+                }
+
+                await transaction.CommitAsync();
+                return createdUser;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Creates the user, activation token, and GeneralPractitioner practice link
+        /// in one transaction.
+        /// </summary>
+        public async Task<UserCreatedDto> CreateGeneralPractitionerAccountAsync(
+            CreateUserDto dto, int administratorUserId, int practiceId)
+        {
+            if (!string.Equals(dto.RoleName, "GeneralPractitioner", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ArgumentException("Een huisartsenpraktijk kan alleen aan een GeneralPractitioner-account worden gekoppeld.");
+            }
+
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(administratorUserId);
+            using var transaction = connection.BeginTransaction();
+
+            try
+            {
+                await using (var practiceCommand = new SqlCommand(
+                    "SELECT 1 FROM dbo.GeneralPractitionerPractice WHERE PracticeId = @PracticeId",
+                    connection,
+                    transaction))
+                {
+                    practiceCommand.Parameters.AddWithValue("@PracticeId", practiceId);
+                    if (await practiceCommand.ExecuteScalarAsync() is null)
+                    {
+                        throw new ArgumentException("De gekozen huisartsenpraktijk bestaat niet.");
+                    }
+                }
+
+                var createdUser = await CreateUserAsync(dto, connection, transaction);
+
+                await using (var generalPractitionerCommand = new SqlCommand("""
+                    INSERT INTO dbo.GeneralPractitioner (UserId, PracticeId)
+                    VALUES (@UserId, @PracticeId);
+                    """, connection, transaction))
+                {
+                    generalPractitionerCommand.Parameters.AddWithValue("@UserId", createdUser.UserId);
+                    generalPractitionerCommand.Parameters.AddWithValue("@PracticeId", practiceId);
+                    await generalPractitionerCommand.ExecuteNonQueryAsync();
+                }
+
+                await transaction.CommitAsync();
+                return createdUser;
+            }
+            catch
+            {
+                await transaction.RollbackAsync();
+                throw;
+            }
+        }
+
         // Nieuwe overload: commit/rollback gebeurt door de aanroeper
         public async Task<UserCreatedDto> CreateUserAsync(
             CreateUserDto dto, SqlConnection connection, SqlTransaction transaction)
@@ -75,7 +187,17 @@ namespace GentleHealersApi.Services
                 userCmd.Parameters.AddWithValue("@FirstName", dto.FirstName.Trim());
                 userCmd.Parameters.AddWithValue("@LastName", dto.LastName.Trim());
                 userCmd.Parameters.AddWithValue("@Email", email);
-                newUserId = Convert.ToInt32(await userCmd.ExecuteScalarAsync());
+                try
+                {
+                    newUserId = Convert.ToInt32(await userCmd.ExecuteScalarAsync());
+                }
+                catch (SqlException exception) when (exception.Number is 2601 or 2627)
+                {
+                    // The unique email constraint also protects against a race between
+                    // the earlier existence check and this insert.
+                    throw new InvalidOperationException(
+                        "Er bestaat al een account met dit e-mailadres.", exception);
+                }
             }
 
             // 5. Insert UserToken

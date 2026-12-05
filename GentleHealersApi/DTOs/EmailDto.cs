@@ -4,9 +4,17 @@ namespace GentleHealersApi.DTOs
     {
         Activation,
         PasswordReset,
-        Referral
+        Referral,
+        AppointmentConfirmation
     }
-
+    public record AppointmentMailDetails(
+    DateTime Start,
+    DateTime End,
+    string SpecialtyName,
+    string SpecialistName,
+    string LocationName,
+    string Address,
+    string? PreparationNote);
     public record EmailRequest(
         EmailType Type,
         string ToEmail,
@@ -14,7 +22,8 @@ namespace GentleHealersApi.DTOs
         string Link,
         string RoleName,
         int? ReferralCount = null,
-        string Language = "nl"
+        string Language = "nl",
+        AppointmentMailDetails? Appointment = null
     );
 
     public class EmailSettings
