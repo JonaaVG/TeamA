@@ -16,7 +16,7 @@ namespace GentleHealersApi.Tests.TestData
 
             Configuration = new ConfigurationBuilder()
                 .SetBasePath(basePath)
-                .AddJsonFile("appsettings.Testing.json", optional: false, reloadOnChange: false)
+                .AddJsonFile("appsettings.Testing.json", optional: true, reloadOnChange: false)
                 .AddEnvironmentVariables()
                 .Build();
         }

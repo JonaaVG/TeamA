@@ -38,6 +38,7 @@
           </div>
         </details>
 
+        <!-- Temporarily hidden: this duplicates the patient referral link in the expandable menu.
         <RouterLink
           v-if="userRole === 'Patient'"
           class="nav-menu-link"
@@ -55,6 +56,7 @@
         >
           {{ referralBookingText.title }}
         </RouterLink>
+        -->
 
         <RouterLink
           v-if="userRole === 'Specialist'"

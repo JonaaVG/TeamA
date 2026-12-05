@@ -84,8 +84,25 @@ namespace GentleHealersApi.Controllers
             var userId = User.GetUserIdFromClaims();
             var result = await _scheduling.BookReferralAppointmentAsync(userId, referralTreatmentId, request, ct);
 
-            // Every status other than Created used to return 201, so the frontend showed a success
-            // toast for a failed booking. Failures now get a proper status code.
+            if (result.Status == BookingStatus.ConsentRequired)
+            {
+                return BadRequest(new
+                {
+                    code = nameof(BookingStatus.ConsentRequired),
+                    message = "Geef eerst akkoord op de dossierinzage voordat u de afspraak bevestigt."
+                });
+            }
+
+            if (result.Status == BookingStatus.TooSoon)
+            {
+                return BadRequest(new
+                {
+                    code = nameof(BookingStatus.TooSoon),
+                    message = "Online boeken kan niet binnen 24 uur voor de afspraak. " +
+                              "Kies een ander tijdslot of neem contact op met de zorgverlener."
+                });
+            }
+
             if (result.Status != BookingStatus.Created || result.Appointment is null)
                 return MapBookingFailure(result.Status);
 
@@ -173,7 +190,11 @@ namespace GentleHealersApi.Controllers
             BookingStatus.ConsentRequired => StatusCode(StatusCodes.Status403Forbidden, new { code = "ConsentRequired" }),
             BookingStatus.TooLate => Conflict(new { code = "TooLate" }),
             BookingStatus.TooSoon => Conflict(new { code = "TooSoon" }),
-            BookingStatus.SlotUnavailable => Conflict(new { code = "SlotUnavailable" }),
+            BookingStatus.SlotUnavailable => Conflict(new
+            {
+                code = nameof(BookingStatus.SlotUnavailable),
+                message = "Het gekozen tijdslot is niet meer beschikbaar. Kies een ander tijdslot."
+            }),
             BookingStatus.AlreadyScheduled => Conflict(new { code = "AlreadyScheduled" }),
             _ => BadRequest(new { code = status.ToString() })
         };

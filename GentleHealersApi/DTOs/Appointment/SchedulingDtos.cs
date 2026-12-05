@@ -18,4 +18,5 @@ public record WeekScheduleDto(
     DateTime WeekEnd,
     int DurationQuarters,
     bool CalendarChecked,
-    List<DayScheduleDto> Days);
+    List<DayScheduleDto> Days,
+    bool CalendarUnavailable = false);

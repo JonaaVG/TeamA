@@ -174,7 +174,8 @@ const canGoPrevious = computed(() => weeksAhead.value > 0)
 const canGoNext = computed(() => weeksAhead.value < MAX_WEEKS_AHEAD)
 
 const selectedSpecialistName = computed(
-  () => specialists.value.find((s) => s.specialistId === selectedSpecialistId.value)?.fullName ?? ''
+  () =>
+    specialists.value.find((s) => String(s.specialistId) === String(selectedSpecialistId.value))?.fullName ?? ''
 )
 
 // Name used in screen reader texts, also valid in follow-up and reschedule mode
@@ -437,6 +438,12 @@ async function loadSlots() {
     const { data } = await api.get(url, { params })
     if (request !== scheduleRequest) return
     days.value = Array.isArray(data?.days) ? data.days : []
+
+    if (data?.calendarUnavailable) {
+      days.value = []
+      scheduleError.value = t.calendarUnavailable
+      return
+    }
 
     // Tell screen reader users which week is now shown (the closed week text is a status itself)
     if (days.value.length) {

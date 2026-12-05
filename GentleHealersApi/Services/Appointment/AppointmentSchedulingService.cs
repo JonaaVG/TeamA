@@ -105,6 +105,7 @@ private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
 
     var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
     var calendarChecked = status == CalendarLookupStatus.Ok;
+    var calendarUnavailable = status == CalendarLookupStatus.Unavailable;
     if (calendarChecked)
     {
         foreach (var (start, end) in periods)
@@ -116,7 +117,15 @@ private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
     }
 
     var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
-    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days);
+    if (calendarUnavailable)
+    {
+        // Do not present slots as free when the specialist has an agenda connection
+        // but the free/busy check could not be completed.
+        days = days.Select(day => day with { Slots = [] }).ToList();
+    }
+
+    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days,
+        calendarUnavailable);
 }
 
 public async Task<FollowUpContextDto?> GetFollowUpContextAsync(
@@ -181,12 +190,11 @@ public async Task<BookingResult> BookReferralAppointmentAsync(
             if (await upd.ExecuteNonQueryAsync(ct) != 1) return false;
 
             // Give the chosen specialist access to the record (AC 2.3.3).
-            // TODO: add the other required RecordAccess columns (granted at, granted by, ...)
             await using var grant = new SqlCommand(@"
 IF NOT EXISTS (SELECT 1 FROM dbo.RecordAccess
                WHERE PatientId = @PatientId AND UserId = @UserId AND RevokedAt IS NULL)
-    INSERT INTO dbo.RecordAccess (PatientId, UserId, GrantedVia)
-    VALUES (@PatientId, @UserId, @GrantedVia);", conn, tx);
+    INSERT INTO dbo.RecordAccess (PatientId, UserId, GrantedAt, GrantedVia)
+    VALUES (@PatientId, @UserId, SYSUTCDATETIME(), @GrantedVia);", conn, tx);
 grant.Parameters.AddWithValue("@PatientId", info.PatientId);
 grant.Parameters.AddWithValue("@UserId", specialist.UserId);
 grant.Parameters.AddWithValue("@GrantedVia", "Patient");

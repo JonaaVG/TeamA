@@ -88,6 +88,7 @@
     "loading": "Laden...",
     "loadError": "De gegevens van deze doorverwijzing konden niet worden geladen.",
     "scheduleError": "Het weekschema kon niet worden geladen. Probeer het opnieuw.",
+    "calendarUnavailable": "De Google Agenda van deze specialist kon niet worden gecontroleerd. Er zijn daarom geen tijdsloten beschikbaar. Vraag de specialist de agenda-koppeling te herstellen.",
     "cancel": "Annuleren",
     "cancelLabel": "Annuleren en terug naar de vorige pagina",
     "plan": "Inplannen",
@@ -144,7 +145,7 @@
     "errors": {
       "TooLate": "Verzetten of annuleren kan alleen tot {hours} uur voor de starttijd. Komt u niet opdagen, dan ontvangt u een rekening.",
       "TooSoon": "Dit tijdstip ligt te dicht op het huidige moment om online te boeken. Kies een ander tijdstip.",
-      "SlotUnavailable": "Dit tijdstip is net niet meer beschikbaar. Kies een ander tijdstip.",
+      "SlotUnavailable": "Het gekozen tijdslot is niet meer beschikbaar. Kies een ander tijdslot.",
       "AlreadyScheduled": "Deze behandeling is al ingepland.",
       "ConsentRequired": "U moet eerst akkoord gaan met de toegang tot uw dossier."
     },

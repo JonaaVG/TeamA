@@ -46,11 +46,12 @@ namespace GentleHealersApi.Tests.TestData.Factories
                 await ctxCmd.ExecuteNonQueryAsync();
             }
 
-            // Adjust column list if your latest CreateDbGentleHealers.sql adds or renames columns on dbo.Patient
             const string insertSql = @"
+                DECLARE @InsertedPatient TABLE (PatientId INT);
                 INSERT INTO dbo.Patient (UserId, PracticeId, Bsn, DateOfBirth)
-                OUTPUT INSERTED.PatientId
-                VALUES (@UserId, @PracticeId, @Bsn, @DateOfBirth);";
+                OUTPUT INSERTED.PatientId INTO @InsertedPatient (PatientId)
+                VALUES (@UserId, @PracticeId, @Bsn, @DateOfBirth);
+                SELECT PatientId FROM @InsertedPatient;";
 
             await using var cmd = connection.CreateCommand();
             cmd.CommandText = insertSql;
