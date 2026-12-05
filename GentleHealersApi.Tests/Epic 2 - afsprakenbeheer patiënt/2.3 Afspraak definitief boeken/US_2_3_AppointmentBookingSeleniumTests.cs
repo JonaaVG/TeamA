@@ -64,7 +64,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         OpenSpecialistAgenda(_driver, scenario.Specialists[0].Account);
         SelectSpecialistAgendaDay(_driver, slot.Date);
         var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
-        var appointment = FindPatientAppointments(_driver, patientName).Single();
+        var appointment = WaitForPatientAppointments(_driver, patientName).Single();
         AssertDisplayedAppointmentTime(appointment, slot);
     }
 
@@ -88,7 +88,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         SelectSpecialistAgendaDay(_driver, slot.Date);
 
         var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
-        var appointments = FindPatientAppointments(_driver, patientName);
+        var appointments = WaitForPatientAppointments(_driver, patientName);
         Assert.AreEqual(1, appointments.Count, "Na verversen hoort de afspraak één keer zichtbaar te zijn.");
         AssertDisplayedAppointmentTime(appointments[0], slot);
 
@@ -237,7 +237,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         OpenSpecialistAgenda(_driver, scenario.Specialists[0].Account);
         SelectSpecialistAgendaDay(_driver, slot.Date);
         var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
-        var appointment = FindPatientAppointments(_driver, patientName).Single();
+        var appointment = WaitForPatientAppointments(_driver, patientName).Single();
         AssertDisplayedAppointmentTime(appointment, slot);
     }
 
@@ -397,12 +397,21 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         int todayIndex = ((int)today.DayOfWeek + 6) % 7;
         int weekOffset = (date.AddDays(-targetDayIndex).DayNumber - today.AddDays(-todayIndex).DayNumber) / 7;
 
+        var agendaContent = By.CssSelector("#day-panel > p:not([role]), #day-panel > ul");
+        bool IsAgendaReady(IWebDriver current) =>
+            current.FindElements(agendaContent).Any(element => element.Displayed);
+
+        // Finish each week request before starting the next one.
+        wait.Until(IsAgendaReady);
+        var weekLabel = By.CssSelector("main header p[aria-live='polite']");
         var weekButton = weekOffset < 0
             ? By.XPath("//*[@role='tablist']/preceding-sibling::button[1]")
             : By.CssSelector("[role='tablist'] + button");
         for (int i = 0; i < Math.Abs(weekOffset); i++)
         {
+            var previousWeek = wait.Until(current => current.FindElement(weekLabel)).Text;
             wait.Until(current => current.FindElement(weekButton)).Click();
+            wait.Until(current => current.FindElement(weekLabel).Text != previousWeek && IsAgendaReady(current));
         }
 
         wait.Until(current => current.FindElement(By.Id($"day-tab-{targetDayIndex}"))).Click();
@@ -410,9 +419,18 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         string expectedDay = date.ToString("dddd d MMMM", CultureInfo.GetCultureInfo("nl-NL"));
         wait.Until(current =>
             string.Equals(current.FindElement(By.CssSelector("#day-panel > h2")).Text,
-                expectedDay, StringComparison.OrdinalIgnoreCase) &&
-            current.FindElements(By.CssSelector("#day-panel > p:not([role]), #day-panel > ul"))
-                .Any(element => element.Displayed));
+                expectedDay, StringComparison.OrdinalIgnoreCase) && IsAgendaReady(current));
+    }
+
+    private static IReadOnlyList<IWebElement> WaitForPatientAppointments(IWebDriver driver, string patientName)
+    {
+        var wait = CreateWait(driver);
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+        return wait.Until(current =>
+        {
+            var appointments = FindPatientAppointments(current, patientName);
+            return appointments.Count > 0 ? appointments : null;
+        });
     }
 
     private static IReadOnlyList<IWebElement> FindPatientAppointments(IWebDriver driver, string patientName) =>
