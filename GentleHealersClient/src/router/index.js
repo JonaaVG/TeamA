@@ -134,8 +134,7 @@ const routes = [
   {
     path: '/specialist/afspraken',
     name: 'specialist-appointments',
-    component: () => import('../views/Specialist/SpecialistAppointmentsPage.vue'),
-    meta: { auth: true, roles: ['Specialist'] },
+    redirect: { name: 'specialist-agenda' },
   },
   {
     // Patient: own appointments

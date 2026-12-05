@@ -266,36 +266,40 @@ public abstract class ReferralTreatmentBrowserTest
         var specialist = _users.CreateUser(RoleType.Specialist, "referral_specialist");
         var specialistId = AddSpecialist(specialist);
 
-        var startTime = DateTime.Today.AddDays(1).AddHours(10);
-        Execute("""
+        // The specialist agenda opens on today's schedule.
+        var startTime = DateTime.Today.AddHours(10);
+        var appointmentId = (int)Scalar("""
             INSERT INTO dbo.Appointment
                 (ReferralTreatmentId, PatientId, SpecialistId, SpecialtyId, StartTime, DurationQuarters, CreatedByUserId)
             SELECT t.ReferralTreatmentId, @Patient, @Specialist, c.SpecialtyId, @Start, t.DurationQuarters, @Creator
             FROM dbo.ReferralTreatment AS t
             JOIN dbo.TreatmentCode AS c ON c.TreatmentCodeId = t.TreatmentCodeId
             WHERE t.ReferralTreatmentId = @Treatment;
+            SELECT CONVERT(int, SCOPE_IDENTITY());
             """,
             ("@Treatment", treatment.Id), ("@Patient", Patient.Id), ("@Specialist", specialistId),
             ("@Start", startTime), ("@Creator", _practitioner.UserId));
         SignIn(specialist);
-        OpenPortalMenuLink("/specialist/afspraken");
+        OpenPortalMenuLink("/specialist/agenda");
 
-        var patientLink = Wait.Until(driver => driver.FindElements(By.CssSelector("main button"))
-            .FirstOrDefault(element => element.Displayed && element.Text.Contains(Patient.Account.LastName, StringComparison.Ordinal)));
-        patientLink.Click();
-        Wait.Until(_ => patientLink.GetDomAttribute("aria-expanded") == "true");
-        var details = Browser.FindElement(By.Id(patientLink.GetDomAttribute("aria-controls")!));
-        Wait.Until(_ => details.Displayed);
+        var card = Wait.Until(driver => driver.FindElements(
+                By.CssSelector($"#day-panel article[aria-labelledby='appointment-{appointmentId}']"))
+            .FirstOrDefault(element => element.Displayed));
+        Assert.IsTrue(card.Text.Contains(Patient.Account.LastName, StringComparison.Ordinal),
+            "The specialist must see the selected patient's appointment in the agenda.");
 
-        var displayedNote = details.FindElements(By.XPath(".//dt[normalize-space()='Toelichting']/following-sibling::dd[1]"))
-            .SingleOrDefault(element => element.Displayed);
+        var noteDetails = card.FindElements(
+            By.XPath(".//details[summary[normalize-space()='Toelichting van de huisarts']]")).SingleOrDefault();
         if (note is null)
         {
-            Assert.IsNull(displayedNote, "The specialist must see no placeholder for an omitted note.");
+            Assert.IsNull(noteDetails, "The specialist must see no note section for an omitted note.");
             return;
         }
 
-        Assert.IsNotNull(displayedNote, "The specialist must see the note on this appointment.");
+        Assert.IsNotNull(noteDetails, "The specialist must see the note section on this appointment.");
+        noteDetails.FindElement(By.TagName("summary")).Click();
+        var displayedNote = Wait.Until(_ => noteDetails.FindElements(By.TagName("p"))
+            .FirstOrDefault(element => element.Displayed));
         Assert.AreEqual(note.ReplaceLineEndings("\n"), displayedNote.GetDomProperty("textContent")?.ReplaceLineEndings("\n"),
             "The appointment must show the exact note including its line breaks.");
         Assert.IsEmpty(displayedNote.FindElements(By.TagName("script")), "Note markup must remain plain text.");

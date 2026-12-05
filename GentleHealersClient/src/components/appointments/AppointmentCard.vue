@@ -201,9 +201,9 @@ const btnNeutral = `${btn} border border-slate-300 bg-white text-slate-800 hover
       </div>
     </div>
 
-    <details v-if="isSpecialist" class="mt-3">
+    <details v-if="isSpecialist && appointment.referrerNote?.trim()" class="mt-3">
       <summary class="cursor-pointer font-medium">{{ t.card.referrerNote }}</summary>
-      <p class="mt-1 whitespace-pre-line">{{ appointment.referrerNote || t.card.noNote }}</p>
+      <p class="mt-1 whitespace-pre-wrap break-words">{{ appointment.referrerNote }}</p>
     </details>
 
     <p v-if="blockedMessage" class="mt-3 rounded-md bg-slate-50 p-2">{{ blockedMessage }}</p>
