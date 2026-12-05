@@ -46,6 +46,9 @@ namespace GentleHealersApi.Tests
         [TestInitialize]
         public void SetupTestAndLogin()
         {
+            if (TestContext.TestName == nameof(Gp_from_another_practice_cannot_see_the_new_patient))
+                PreparePatientPracticePolicy();
+
             _wait = new WebDriverWait(_driver, TimeSpan.FromSeconds(10));
             _loginPage = new LoginPage(_driver);
             _addPatientPage = new AddPatientPage(_driver);
@@ -472,6 +475,7 @@ namespace GentleHealersApi.Tests
         }
 
         [TestMethod]
+        [DoNotParallelize]
         [TestCategory("TC-9.1.2-07")]
         public void Gp_from_another_practice_cannot_see_the_new_patient()
         {
@@ -712,6 +716,23 @@ namespace GentleHealersApi.Tests
             using var command = new SqlCommand(insertGpSql, connection);
             command.Parameters.AddWithValue("@UserId", userId);
             command.Parameters.AddWithValue("@PracticeId", practiceId);
+            command.ExecuteNonQuery();
+        }
+
+        private static void PreparePatientPracticePolicy()
+        {
+            var settings = new SqlConnectionStringBuilder(ConnectionString);
+            string host = settings.DataSource.Split(',')[0].Replace("tcp:", "", StringComparison.OrdinalIgnoreCase);
+            if (!settings.InitialCatalog.StartsWith("TestGentleHealers", StringComparison.OrdinalIgnoreCase) ||
+                host is not ("localhost" or "127.0.0.1" or "[::1]" or "::1"))
+            {
+                throw new InvalidOperationException("The patient practice policy can only be prepared on a local TestGentleHealers database.");
+            }
+
+            var migration = Path.Combine(AppContext.BaseDirectory, "TestData", "Sql", "RestrictPatientAccessToPractice.sql");
+            using var connection = new SqlConnection(settings.ConnectionString);
+            connection.Open();
+            using var command = new SqlCommand(File.ReadAllText(migration), connection);
             command.ExecuteNonQuery();
         }
 
