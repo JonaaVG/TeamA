@@ -47,6 +47,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Wait.Until(driver => driver.FindElements(By.Id("patient-practice-import-file")).Count == 1);
     }
 
+    // Check that each missing practice field is reported and prevents the import.
     [TestMethod]
     public void TC_9_2_1_01_RequiredPracticeFields()
     {
@@ -67,6 +68,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
     }
 
+    // Check that each missing field on the second patient row is reported and prevents the import.
     [TestMethod]
     public void TC_9_2_1_02_RequiredPatientFields()
     {
@@ -89,6 +91,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
     }
 
+    // Reject an invalid patient email before creating any patient or practice records.
     [TestMethod]
     public void TC_9_2_2_01_InvalidPatientEmail()
     {
@@ -102,6 +105,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Assert.AreEqual(0, CountPractices(file.Practice["Praktijk e-mailadres"]));
     }
 
+    // Reject a BSN that fails its checksum validation before creating accounts or practices.
     [TestMethod]
     public void TC_9_2_2_02_InvalidBsn()
     {
@@ -115,6 +119,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Assert.AreEqual(0, CountPractices(file.Practice["Praktijk e-mailadres"]));
     }
 
+    // Reject an already registered BSN and keep the original patient as the only match.
     [TestMethod]
     public void TC_9_2_2_03_ExistingBsn()
     {
@@ -130,6 +135,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Assert.AreEqual(0, CountPractices(file.Practice["Praktijk e-mailadres"]));
     }
 
+    // Import both patients with their practice and insurance details, then send distinct activation links.
     [TestMethod]
     public void TC_9_2_3_01_CreateLinkedAccountsAndSendInvitations()
     {

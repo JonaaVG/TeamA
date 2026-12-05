@@ -12,6 +12,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
     private const string TestPassword = "ProfileTest!2026";
     private static readonly By SaveButton = By.CssSelector(".profile-form button[type='submit']");
 
+    // Checks that changes to the address, phone number and email persist after reopening the patient profile.
     [TestMethod]
     public void TC_9_3_1_01_ContactDetailsPersist()
     {
@@ -38,6 +39,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
         Assert.AreEqual(email, command.ExecuteScalar() as string);
     }
 
+    // Checks that the selected health insurer and updated policy number are saved and shown after reopening the profile.
     [TestMethod]
     public void TC_9_3_2_01_InsurerAndPolicyPersist()
     {
@@ -64,6 +66,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
         Assert.AreEqual(patient.NewInsurerId, Convert.ToInt32(command.ExecuteScalar()));
     }
 
+    // Checks that the BSN and date of birth are read-only and stay the same when other profile changes are saved.
     [TestMethod]
     public void TC_9_3_3_01_BsnAndBirthDateRemainReadOnly()
     {

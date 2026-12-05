@@ -28,6 +28,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
     private static readonly RoleChoice AdministrativeStaff = new("AdministrativeStaff", "Administratief medewerker");
     private static readonly RoleChoice HealthInsurer = new("HealthInsurer", "Zorgverzekeraar");
 
+    // Check that an administrative employee can create accounts with the selected roles and entered names.
     [TestMethod]
     public void TC_9_6_1_01_CreatesAccountWithChosenRole()
     {
@@ -59,6 +60,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         }
     }
 
+    // Check that existing insurers are selectable and the account is linked to the chosen insurer.
     [TestMethod]
     public void TC_9_6_2_01_LinksSelectedExistingInsurer()
     {
@@ -79,6 +81,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.AreEqual<int?>(firstInsurer.Id, stored.InsurerId);
     }
 
+    // Link two accounts to the same insurer and check that no new insurer record is created.
     [TestMethod]
     public void TC_9_6_3_01_ReusesInsurerForBothAccounts()
     {
@@ -102,6 +105,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.AreEqual(before, CountInsurers(db), "Account creation must reuse the existing insurer.");
     }
 
+    // Check that a missing insurer triggers a warning and prevents account creation.
     [TestMethod]
     public void TC_9_6_4_01_RejectsHealthInsurerAccountWithoutInsurer()
     {
@@ -126,6 +130,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.AreEqual(0, CountAccounts(db, email));
     }
 
+    // Check that switching to Specialist hides the insurer field and saves the account without an insurer link.
     [TestMethod]
     public void TC_9_6_5_01_ClearsInsurerWhenSwitchingToSpecialist()
     {
@@ -149,6 +154,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.IsNull(stored.InsurerId);
     }
 
+    // Check that an existing email triggers a warning and leaves the original account and role intact.
     [TestMethod]
     public void TC_9_6_6_01_RejectsDuplicateEmail()
     {
@@ -169,6 +175,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.AreEqual(Nurse.Name, ReadAccount(db, email).Role);
     }
 
+    // Activate an invited GP account, set its password, and verify that it can sign in and open patient search.
     [TestMethod]
     public void TC_9_6_7_01_ActivatesInvitationAndUsesAssignedRole()
     {

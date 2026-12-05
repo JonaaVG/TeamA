@@ -16,6 +16,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
     private const string Planned = "Not completed";
     private static readonly Lazy<string> PasswordHash = new(() => BCrypt.Net.BCrypt.HashPassword(FixturePassword));
 
+    // Checks that cancelling more than 48 hours ahead frees the slot and makes the treatment available to book again.
     [TestMethod]
     public void TC_2_4_1_01_TimelyCancellationFreesSlotAndReopensTreatment()
     {
@@ -29,6 +30,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         AssertBookableReferral(scenario);
     }
 
+    // Checks that timely rescheduling books the selected slot and frees the original slot.
     [TestMethod]
     public void TC_2_4_2_01_TimelyReschedulingMovesAppointmentAndFreesOldSlot()
     {
@@ -49,6 +51,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual(1, OccupiedSlots(scenario, replacement), "The specialist's new time slot must contain exactly one active appointment.");
     }
 
+    // Checks that cancellation within 48 hours is blocked and shows a warning about the no-show charge.
     [TestMethod]
     public void TC_2_4_3_01_CancellationWithin48HoursIsBlockedAndWarnsAboutFee()
     {
@@ -70,6 +73,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual(Planned, ReadAppointment(scenario).Status, "The late cancellation must leave the appointment scheduled.");
     }
 
+    // Checks that rescheduling within 48 hours keeps the original slot and shows a warning about the no-show charge.
     [TestMethod]
     public void TC_2_4_3_02_ReschedulingWithin48HoursIsBlockedAndWarnsAboutFee()
     {
@@ -90,6 +94,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual((Planned, scenario.StartTime), ReadAppointment(scenario), "The appointment must remain on the initial time slot.");
     }
 
+    // Checks that cancelling the only appointment automatically revokes the specialist's record access.
     [TestMethod]
     public void TC_2_4_4_01_FirstCancellationAutomaticallyRevokesRecordAccess()
     {
@@ -103,6 +108,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual(0, ActiveRecordGrants(scenario), "The original specialist's record access remains active.");
     }
 
+    // Checks that the specialist keeps record access when the patient chooses to retain it after a previous visit.
     [TestMethod]
     public void TC_2_4_4_02_CancellationAfterPreviousVisitKeepsAccessByDefault()
     {
@@ -116,6 +122,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual(1, ActiveRecordGrants(scenario), "The patient chose to retain the specialist's access.");
     }
 
+    // Checks that the specialist loses record access when the patient explicitly revokes it after a previous visit.
     [TestMethod]
     public void TC_2_4_4_03_CancellationAfterPreviousVisitRevokesAccessOnRequest()
     {
@@ -129,6 +136,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual(0, ActiveRecordGrants(scenario), "The patient explicitly revoked the specialist's access.");
     }
 
+    // Checks that patient and hospital cancellations both reopen the treatment within the two-month referral limit.
     [TestMethod]
     public void TC_2_4_5_01_PatientAndHospitalCancellationsReopenTreatmentWithinTwoMonths()
     {
@@ -149,6 +157,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Assert.AreEqual(1, ExpiryIsCapped(patient));
     }
 
+    // Checks that repeated booking and cancellation cannot extend the referral beyond two months from its creation.
     [TestMethod]
     public void TC_2_4_5_02_RepeatedBookingCannotExtendReferralBeyondAbsoluteLimit()
     {
