@@ -123,8 +123,14 @@ const routes = [
   {
     path: '/admin/locaties',
     name: 'location-management',
-    component: () => import('@/views/SystemAdministrator/LocationManagementPage.vue'),
-    meta: { requiresRole: 'SystemAdministrator' },
+    component: () => import('@/views/Systemadministrator/LocationManagementPage.vue'),
+    meta: { auth: true, roles: ['SystemAdministrator'] },
+  },
+  {
+    path: '/patient/profiel',
+    name: 'patient-profile',
+    component: () => import('../views/Patient/PatientProfilePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
   },
   {
     path: '/specialist/afspraken',
@@ -176,7 +182,7 @@ const routes = [
     path: '/specialist/agenda-koppeling',
     name: 'google-calendar-settings',
     component: () => import('../views/Specialist/SpecialistCalendarSettings.vue'),
-    meta: { requiresAuth: true, roles: ['Specialist'] },
+    meta: { auth: true, roles: ['Specialist'] },
   },
   {
     path: '/beheer/accounts/aanmaken',
