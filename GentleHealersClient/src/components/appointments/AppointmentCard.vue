@@ -37,12 +37,52 @@ const when = computed(() => {
   return props.showDate ? `${formatDate(a.startTime)}, ${range}` : range
 })
 
-// Text for aria-labels: the long date reads better in a screen reader than "07-12-2026"
+// Speak times as words so the screen reader does not read digits ("13 uur 45" instead of "13:45")
+function spokenTime(value) {
+  const d = new Date(value)
+  const h = d.getHours()
+  const m = d.getMinutes()
+  return m === 0 ? `${h} uur` : `${h} uur ${m}`
+}
+
+// Spoken date and time, e.g. "maandag 7 december 2026, van 13 uur tot 13 uur 45"
 const spokenWhen = computed(() => {
   const a = props.appointment
-  const range = formatRange(a.startTime, a.endTime)
-  return props.showDate ? `${formatDate(a.startTime)}, ${range}` : range
+  const range = `van ${spokenTime(a.startTime)} tot ${spokenTime(a.endTime)}`
+  const date = new Date(a.startTime).toLocaleDateString('nl-NL', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+  return props.showDate ? `${date}, ${range}` : range
 })
+
+// Spoken context for the buttons, in this order: date, time, treatment, doctor/patient, location, specialty
+const buttonContext = computed(() => {
+  const a = props.appointment
+  const treatments = (a.treatments ?? []).map((tr) => tr.name).join(', ')
+  const person = isSpecialist.value
+    ? `${t.card.patient}: ${a.patientName}`
+    : `${t.card.doctor}: ${a.specialistName}`
+
+  return [
+    spokenWhen.value,
+    treatments && `${t.card.treatment}: ${treatments}`,
+    person,
+    `${t.card.location}: ${a.locationName}`,
+    `${t.card.specialty}: ${a.specialtyName}`,
+    `${t.card.status}: ${t.status[a.status]}`
+  ]
+    .filter(Boolean)
+    .join('. ')
+})
+
+// Accessible name of a button: starts with the visible text (so voice control keeps working),
+// followed by the full appointment context
+function spokenLabel(visibleText) {
+  return `${visibleText}: ${buttonContext.value}`
+}
 
 // The edit button depends on the role:
 // - patients move the appointment to another slot on the reschedule page (US 2.4)
@@ -63,12 +103,8 @@ const editTo = computed(() =>
 const editText = computed(() =>
   isPatient.value ? (t.actions?.reschedule ?? 'Verzetten') : (t.actions?.edit ?? 'Wijzigen'),
 )
-
-const editAriaLabel = computed(() =>
-  isPatient.value
-    ? label('rescheduleFor', `${editText.value} ${spokenWhen.value}`)
-    : label('editFor', `${editText.value} ${spokenWhen.value}`),
-)
+const changeStatusText = computed(() => t.actions?.changeStatus ?? 'Status wijzigen')
+const cancelText = computed(() => t.actions?.cancel ?? 'Annuleren')
 
 const blockedMessage = computed(() => {
   const reason = props.appointment.actions?.cancelBlockedReason
@@ -96,15 +132,6 @@ const statusClass = computed(
 const extraText = (tr) =>
   t.card.extraAddedBy.replace('{name}', tr.addedByName).replace('{when}', formatDateTime(tr.addedAt))
 
-// Safe aria-label lookup so missing keys in nl.json never throw a TypeError
-function label(key, fallback = '') {
-  const template = t.actions?.[key]
-  if (typeof template === 'string') {
-    return template.replace('{when}', spokenWhen.value)
-  }
-  return fallback
-}
-
 const btn =
   'rounded-md px-4 py-2 text-center text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700'
 const btnPrimary = `${btn} inline-block bg-blue-950 text-white hover:bg-blue-900`
@@ -113,15 +140,17 @@ const btnNeutral = `${btn} border border-slate-300 bg-white text-slate-800 hover
 </script>
 
 <template>
-  <article
-    class="rounded-lg border border-slate-300 bg-white p-4 text-sm text-blue-950"
-    :aria-labelledby="`appointment-${appointment.id}`"
-  >
+  <!-- No aria-labelledby/describedby: the heading is already read once, in its own place -->
+  <article class="rounded-lg border border-slate-300 bg-white p-4 text-sm text-blue-950">
     <!-- Specialists get the buttons stacked on the right, everyone else below the details -->
     <div :class="isSpecialist ? 'sm:flex sm:items-start sm:gap-4' : ''">
       <div class="grid flex-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         <div class="space-y-2">
-          <h3 :id="`appointment-${appointment.id}`" class="font-bold">{{ when }}</h3>
+          <!-- Visible text is hidden from the screen reader, the spoken version is read instead -->
+          <h3 class="font-bold">
+            <span aria-hidden="true">{{ when }}</span>
+            <span class="sr-only">{{ spokenWhen }}</span>
+          </h3>
           <dl class="space-y-2">
             <div class="flex flex-wrap gap-x-1">
               <dt>{{ t.card.treatment }}:</dt>
@@ -163,7 +192,7 @@ const btnNeutral = `${btn} border border-slate-300 bg-white text-slate-800 hover
             class="ml-auto shrink-0 rounded-md border px-3 py-1.5 font-semibold"
             :class="statusClass"
           >
-            <span class="sr-only">{{ t.card.status }}: </span>{{ t.status[appointment.status] }}
+            <span class="sr-only">{{ t.card.status ?? 'Status' }}: </span>{{ t.status[appointment.status] }}
           </span>
         </div>
       </div>
@@ -176,7 +205,7 @@ const btnNeutral = `${btn} border border-slate-300 bg-white text-slate-800 hover
           v-if="canReschedule"
           :to="editTo"
           :class="btnPrimary"
-          :aria-label="editAriaLabel"
+          :aria-label="spokenLabel(editText)"
         >
           {{ editText }}
         </RouterLink>
@@ -184,19 +213,19 @@ const btnNeutral = `${btn} border border-slate-300 bg-white text-slate-800 hover
           v-if="actions.canChangeStatus"
           type="button"
           :class="btnNeutral"
-          :aria-label="label('changeStatusFor', t.actions?.changeStatus ?? 'Status wijzigen')"
+          :aria-label="spokenLabel(changeStatusText)"
           @click="emit('change-status', appointment)"
         >
-          {{ t.actions?.changeStatus ?? 'Status wijzigen' }}
+          {{ changeStatusText }}
         </button>
         <button
           v-if="canCancel"
           type="button"
           :class="btnDanger"
-          :aria-label="label('cancelFor', `${t.actions?.cancel ?? 'Annuleren'} ${spokenWhen}`)"
+          :aria-label="spokenLabel(cancelText)"
           @click="emit('cancel', appointment)"
         >
-          {{ t.actions?.cancel ?? 'Annuleren' }}
+          {{ cancelText }}
         </button>
       </div>
     </div>
