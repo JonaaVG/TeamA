@@ -52,7 +52,8 @@
     "dossier": "Dossier",
     "add": "Toevoegen",
     "refer": "Doorverwijzen",
-    "referralOverview": "Doorverwijzingen"
+    "referralOverview": "Doorverwijzingen",
+    "appointments": "Afspraken"
   },
   "referrals": {
     "title": "Doorverwijzingen",
@@ -70,7 +71,6 @@
     "empty": "Er zijn geen openstaande doorverwijzingen.",
     "planAriaLabel": "Inplannen, behandeling {treatment}, afdeling {department}, datum doorverwezen {createdAt}, verwezen door {referredBy}, verloopt op {expiresAt}",
     "tableCaption": "Openstaande doorverwijzingen"
-    
   },
   "schedule": {
     "title": "Afspraak inplannen",
@@ -126,14 +126,37 @@
       "confirmLabel": "Akkoord met inzage in uw dossier en afspraak inplannen bij {name} op {day} om {time}",
       "confirmBusy": "Bezig met inplannen..."
     },
-  "summary": {
-    "selectedPrefix": "Geselecteerd specialisme:",
-    "unknownPatient": "Onbekende patiënt",
-    "notAvailable": "Niet beschikbaar",
-    "notSpecified": "Niet opgegeven",
-    "patient": "Patiënt",
-    "previousAppointmentDate": "Datum vorige afspraak"
-  }
+    "reschedule": {
+      "title": "Afspraak verzetten",
+      "subtitle": "Kies een nieuw tijdstip voor uw afspraak. Het oude tijdstip komt daarna vrij.",
+      "currentHeading": "Huidige afspraak",
+      "currentWhen": "{day} om {time}",
+      "notice": "Verzetten of annuleren kan tot {hours} uur voor de afspraak.",
+      "plan": "Afspraak verzetten",
+      "planBusy": "Bezig met verzetten...",
+      "planBusyLabel": "Bezig met verzetten van de afspraak",
+      "planNoSlotLabel": "Afspraak verzetten, kies eerst een nieuw tijdstip",
+      "planSelectedLabel": "Afspraak verzetten naar {day} om {time} bij {name}",
+      "success": "Uw afspraak is verzet. U ontvangt een bevestiging per e-mail.",
+      "successEmailFailed": "Uw afspraak is verzet, maar de bevestigingsmail kon niet worden verstuurd.",
+      "loadError": "De afspraak kon niet worden geladen.",
+      "tooLate": "Deze afspraak kan niet meer worden verzet of geannuleerd, want dat kan alleen tot {hours} uur voor de starttijd. Komt u niet opdagen, dan ontvangt u een rekening."
+    },
+    "errors": {
+      "TooLate": "Verzetten of annuleren kan alleen tot {hours} uur voor de starttijd. Komt u niet opdagen, dan ontvangt u een rekening.",
+      "TooSoon": "Dit tijdstip ligt te dicht op het huidige moment om online te boeken. Kies een ander tijdstip.",
+      "SlotUnavailable": "Het gekozen tijdslot is niet meer beschikbaar. Kies een ander tijdslot.",
+      "AlreadyScheduled": "Deze behandeling is al ingepland.",
+      "ConsentRequired": "U moet eerst akkoord gaan met de toegang tot uw dossier."
+    },
+    "summary": {
+      "selectedPrefix": "Geselecteerd specialisme:",
+      "unknownPatient": "Onbekende patiënt",
+      "notAvailable": "Niet beschikbaar",
+      "notSpecified": "Niet opgegeven",
+      "patient": "Patiënt",
+      "previousAppointmentDate": "Datum vorige afspraak"
+    }
   },
   "bookedSuccess": "De afspraak is ingepland.",
   "privacyTitle": "Toegang tot uw patiëntendossier",

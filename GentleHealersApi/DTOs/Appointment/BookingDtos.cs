@@ -21,7 +21,7 @@ public sealed record AppointmentCreatedDto(
 
 public enum BookingStatus
 {
-    Created, NotFound, ConsentRequired, InvalidTreatmentCode, TooSoon, SlotUnavailable, AlreadyScheduled
+    Created, NotFound, ConsentRequired, InvalidTreatmentCode, TooSoon, SlotUnavailable, AlreadyScheduled, TooLate
 }
 
 public sealed record BookingResult(BookingStatus Status, AppointmentCreatedDto? Appointment = null);

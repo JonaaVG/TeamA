@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import nl from '@/features/patients/nl.json'
-import { useToast } from '@/features/shared/useToast.js'
 import {
   mondayOf,
   addDays,
@@ -14,6 +13,9 @@ import ReferralSummary from '@/components/schedule/ReferralSummary.vue'
 import SpecialistSelect from '@/components/schedule/SpecialistSelect.vue'
 import WeekNavigator from '@/components/schedule/WeekNavigator.vue'
 import DayColumn from '@/components/schedule/DayColumn.vue'
+import { useToast } from '@/features/shared/useToast.js'
+
+const { showToast } = useToast()
 
 const props = defineProps({
   referralTreatmentId: {
@@ -31,10 +33,15 @@ const props = defineProps({
     required: false,
     default: null,
   },
+  // Reschedule mode: the existing appointment of the patient that gets a new time slot
+  appointmentId: {
+    type: [String, Number],
+    required: false,
+    default: null,
+  },
 })
 
 const t = nl.schedule
-const { showToast } = useToast()
 const MAX_WEEKS_AHEAD = 26
 
 const route = useRoute()
@@ -53,11 +60,27 @@ const previousAppointmentId = computed(
     route.query.previousAppointmentId ??
     null
 )
+// The appointment card links to /afspraken/:id/wijzigen?rescheduleOf=:id, so support both
+const appointmentId = computed(
+  () => props.appointmentId ?? route.params.appointmentId ?? route.query.rescheduleOf ?? null
+)
+
+// Reschedule mode (US 2.4): the patient moves an existing appointment to another slot
+const isRescheduleMode = computed(() => !referralTreatmentId.value && Boolean(appointmentId.value))
 
 // Follow-up mode when booking a next appointment after a completed appointment
 const isFollowUpMode = computed(
-  () => !referralTreatmentId.value && Boolean(patientId.value || previousAppointmentId.value)
+  () =>
+    !referralTreatmentId.value &&
+    !isRescheduleMode.value &&
+    Boolean(patientId.value || previousAppointmentId.value)
 )
+
+// Only the first booking from a referral needs the record access confirmation (AC 2.3.3)
+const needsPrivacyConfirmation = computed(() => !isFollowUpMode.value && !isRescheduleMode.value)
+
+// In reschedule mode the texts of nl.schedule.reschedule override the booking texts with the same key
+const texts = computed(() => (isRescheduleMode.value ? { ...t, ...t.reschedule } : t))
 
 const context = ref(null)
 const specialists = ref([])
@@ -108,6 +131,34 @@ function extractSlotStart(slot) {
   return slot.start ?? slot.startTime ?? null
 }
 
+// Readable day and time for a start value, for example "dinsdag 8 december 2026" and "10:00"
+function slotParts(start) {
+  if (!start) return null
+  const date = new Date(start)
+  if (Number.isNaN(date.getTime())) return null
+  return {
+    day: date.toLocaleDateString('nl-NL', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }),
+    time: date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
+  }
+}
+
+// Maps an API error to a Dutch text: error code first, then the server message
+function apiErrorMessage(err) {
+  const code = err?.response?.data?.code
+  return (
+    (code && t.errors?.[code] && fill(t.errors[code], { hours: err?.response?.data?.noticeHours })) ||
+    err?.response?.data?.message ||
+    err?.message ||
+    t.scheduleError ||
+    nl.errors.Unknown
+  )
+}
+
 function treatmentCodeLabel(code) {
   const prefix = code.code ? `${code.code} - ` : ''
   const description = code.description ?? code.name ?? ''
@@ -127,7 +178,7 @@ const selectedSpecialistName = computed(
     specialists.value.find((s) => String(s.specialistId) === String(selectedSpecialistId.value))?.fullName ?? ''
 )
 
-// Name used in screen reader texts, also valid in follow-up mode
+// Name used in screen reader texts, also valid in follow-up and reschedule mode
 const specialistDisplayName = computed(
   () =>
     selectedSpecialistName.value ||
@@ -135,22 +186,7 @@ const specialistDisplayName = computed(
     t.followUp.fallbackSpecialist
 )
 
-// Readable day and time of the selected slot, for example "dinsdag 8 december 2026" and "10:00"
-const selectedSlotParts = computed(() => {
-  const start = extractSlotStart(selectedSlot.value)
-  if (!start) return null
-  const date = new Date(start)
-  if (Number.isNaN(date.getTime())) return null
-  return {
-    day: date.toLocaleDateString('nl-NL', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }),
-    time: date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }),
-  }
-})
+const selectedSlotParts = computed(() => slotParts(extractSlotStart(selectedSlot.value)))
 
 const selectedSlotSummary = computed(() =>
   selectedSlotParts.value
@@ -161,12 +197,26 @@ const selectedSlotSummary = computed(() =>
     : ''
 )
 
+// Reschedule mode: the backend blocks changes inside the notice period (AC 2.4.3)
+const isBlocked = computed(() => isRescheduleMode.value && context.value?.canChange === false)
+
+// Reschedule mode: the current time of the appointment that is being moved
+const currentAppointmentText = computed(() => {
+  const parts = slotParts(context.value?.currentStart)
+  return parts ? fill(t.reschedule.currentWhen, parts) : ''
+})
+
+// Fills the notice period (hours from the Setting table, sent by the backend) into a reschedule text
+function noticeText(key) {
+  return fill(t.reschedule[key], { hours: context.value?.noticeHours })
+}
+
 // The plan button reads the whole line (action, day, time and specialist) when it gets focus
 const planButtonLabel = computed(() => {
-  if (submitting.value) return t.planBusyLabel
-  if (!selectedSlot.value) return t.planNoSlotLabel
-  if (!selectedSlotParts.value) return t.plan
-  return fill(t.planSelectedLabel, {
+  if (submitting.value) return texts.value.planBusyLabel
+  if (!selectedSlot.value) return texts.value.planNoSlotLabel
+  if (!selectedSlotParts.value) return texts.value.plan
+  return fill(texts.value.planSelectedLabel, {
     ...selectedSlotParts.value,
     name: specialistDisplayName.value,
   })
@@ -271,6 +321,20 @@ async function loadReferralContext() {
   selectedSpecialistId.value = specialists.value[0]?.specialistId ?? null
 }
 
+async function loadRescheduleContext() {
+  // Backend checks that the appointment belongs to the patient and is still open
+  const { data } = await api.get(`/appointments/${appointmentId.value}/reschedule`)
+  context.value = data ?? null
+
+  // The specialist stays the same when rescheduling
+  specialists.value = data?.specialist ? [data.specialist] : []
+  selectedSpecialistId.value = data?.specialist?.specialistId ?? null
+
+  if (!context.value) {
+    throw new Error('Failed to load reschedule context')
+  }
+}
+
 async function loadFollowUpContext() {
   // Backend validates active RecordAccess and at least one completed appointment
   const { data } = await api.get('/appointments/follow-up/context', {
@@ -323,20 +387,22 @@ async function loadContext() {
   try {
     if (referralTreatmentId.value) {
       await loadReferralContext()
+    } else if (isRescheduleMode.value) {
+      await loadRescheduleContext()
     } else if (isFollowUpMode.value) {
       await loadFollowUpContext()
     } else {
-      throw new Error('Missing referralTreatmentId or follow-up parameters')
+      throw new Error('Missing referralTreatmentId, appointmentId or follow-up parameters')
     }
   } catch (err) {
-    loadError.value = err?.response?.data?.message || t.loadError
+    loadError.value = err?.response?.data?.message || texts.value.loadError
   } finally {
     loadingContext.value = false
   }
 }
 
 async function loadSlots() {
-  if (!selectedSpecialistId.value) {
+  if (!selectedSpecialistId.value || isBlocked.value) {
     days.value = []
     return
   }
@@ -347,21 +413,26 @@ async function loadSlots() {
   scheduleError.value = ''
 
   try {
-    const url = isFollowUpMode.value
-      ? '/appointments/follow-up/availability'
-      : `/referral-treatments/${referralTreatmentId.value}/availability`
+    // The reschedule endpoint treats the appointment that is being moved as free time
+    const url = isRescheduleMode.value
+      ? `/appointments/${appointmentId.value}/reschedule/availability`
+      : isFollowUpMode.value
+        ? '/appointments/follow-up/availability'
+        : `/referral-treatments/${referralTreatmentId.value}/availability`
 
-    const params = {
-      specialistId: selectedSpecialistId.value,
-      weekStart: toDateParam(weekStart.value),
-      ...(isFollowUpMode.value
-        ? {
-          patientId: patientId.value ?? context.value?.patientId,
-          previousAppointmentId:
-            previousAppointmentId.value ?? context.value?.previousAppointmentId,
-          treatmentCodeId: selectedTreatmentCodeId.value ?? undefined,
-        }
-        : {}),
+    const params = { weekStart: toDateParam(weekStart.value) }
+
+    if (!isRescheduleMode.value) {
+      params.specialistId = selectedSpecialistId.value
+    }
+
+    if (isFollowUpMode.value) {
+      Object.assign(params, {
+        patientId: patientId.value ?? context.value?.patientId,
+        previousAppointmentId:
+          previousAppointmentId.value ?? context.value?.previousAppointmentId,
+        treatmentCodeId: selectedTreatmentCodeId.value ?? undefined,
+      })
     }
 
     const { data } = await api.get(url, { params })
@@ -472,6 +543,16 @@ async function submitFollowUpAppointment(startTime) {
   })
 }
 
+async function submitReschedule(startTime) {
+  const { data } = await api.put(`/appointments/${appointmentId.value}/reschedule`, { startTime })
+  // showToast must render inside a role="status" element so screen readers announce it
+  if (data?.emailSent) {
+    showToast(texts.value.success, 'success')
+  } else {
+    showToast(texts.value.successEmailFailed, 'warning')
+  }
+}
+
 async function submitPatientAppointment(startTime) {
   try {
     const { data } = await api.post(`/referral-treatments/${referralTreatmentId.value}/appointments`, {
@@ -496,7 +577,7 @@ async function submitPatientAppointment(startTime) {
 
 async function executeBooking(acceptsRecordAccess = false) {
   if (!selectedSlot.value || !selectedSpecialistId.value || submitting.value) return
-  if (!isFollowUpMode.value && !acceptsRecordAccess) return
+  if (needsPrivacyConfirmation.value && !acceptsRecordAccess) return
 
   submitting.value = true
   submitError.value = ''
@@ -504,7 +585,10 @@ async function executeBooking(acceptsRecordAccess = false) {
   const startTime = extractSlotStart(selectedSlot.value)
 
   try {
-    if (isFollowUpMode.value) {
+    if (isRescheduleMode.value) {
+      await submitReschedule(startTime)
+      router.back()
+    } else if (isFollowUpMode.value) {
       await submitFollowUpAppointment(startTime)
       hidePrivacyModal()
       router.back()
@@ -515,8 +599,27 @@ async function executeBooking(acceptsRecordAccess = false) {
     }
   } catch (err) {
     hidePrivacyModal()
-    submitError.value =
-      err?.response?.data?.message || err?.message || t.scheduleError || nl.errors.Unknown
+
+    const code = err?.response?.data?.code
+
+    if (code === 'TooLate' && isRescheduleMode.value) {
+      // The notice period passed while the page was open: show the blocked state instead of an error
+      context.value = {
+        ...context.value,
+        canChange: false,
+        noticeHours: err?.response?.data?.noticeHours ?? context.value?.noticeHours,
+      }
+      selectedSlot.value = null
+      days.value = []
+    } else {
+      submitError.value = apiErrorMessage(err)
+
+      // The slot was taken or is no longer bookable: refresh the week so the patient can pick again
+      if (code === 'SlotUnavailable' || code === 'TooSoon') {
+        selectedSlot.value = null
+        loadSlots()
+      }
+    }
   } finally {
     submitting.value = false
   }
@@ -539,7 +642,7 @@ function planAppointment() {
   submitError.value = ''
 
   // Patient referral booking requires explicit privacy confirmation before POST (AC 2.3.3)
-  if (!isFollowUpMode.value) {
+  if (needsPrivacyConfirmation.value) {
     openPrivacyModal()
     return
   }
@@ -564,7 +667,7 @@ watch(weekStart, () => {
   loadSlots()
 })
 
-watch([referralTreatmentId, patientId, previousAppointmentId], () => {
+watch([referralTreatmentId, patientId, previousAppointmentId, appointmentId], () => {
   loadContext()
 })
 
@@ -577,8 +680,8 @@ onMounted(loadContext)
     <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{{ liveMessage }}</div>
 
     <div class="mx-auto max-w-5xl">
-      <h1 class="text-2xl font-bold" id="page-title" tabindex="-1">{{ t.title }}</h1>
-      <p class="mt-1 text-sm">{{ t.subtitle }}</p>
+      <h1 class="text-2xl font-bold" id="page-title" tabindex="-1">{{ texts.title }}</h1>
+      <p class="mt-1 text-sm">{{ texts.subtitle }}</p>
 
       <p v-if="loadingContext" role="status" class="mt-6 text-sm">{{ t.loading }}</p>
       <p v-else-if="loadError" role="alert"
@@ -587,13 +690,33 @@ onMounted(loadContext)
       </p>
 
       <template v-else-if="context || specialists.length">
-        <ReferralSummary v-if="context" :context="isFollowUpMode ? followUpSummary : context"
+        <ReferralSummary v-if="context && !isRescheduleMode" :context="isFollowUpMode ? followUpSummary : context"
           :mode="isFollowUpMode ? 'follow-up' : 'referral'"
           :patient-name="isFollowUpMode ? followUpSummary.patientName : undefined" :previous-appointment-date="isFollowUpMode ? followUpSummary.previousAppointmentDate : undefined
             " :specialty-name="isFollowUpMode ? followUpSummary.specialtyName : undefined" />
 
-        <!-- In follow-up mode, specialist is fixed to the logged-in specialist -->
-        <div v-if="isFollowUpMode" class="mt-6 rounded-lg border border-slate-200 bg-white p-4">
+        <!-- Reschedule mode: summary of the appointment that is being moved -->
+        <section v-if="isRescheduleMode && context" class="mt-6 rounded-lg border border-slate-200 bg-white p-4"
+          aria-labelledby="current-appointment-heading">
+          <h2 id="current-appointment-heading"
+            class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {{ t.reschedule.currentHeading }}
+          </h2>
+          <p class="mt-1 font-semibold">{{ currentAppointmentText }}</p>
+          <p class="mt-1 text-sm">
+            {{ context.specialtyName }}<template v-if="context.treatmentDescription"> - {{ context.treatmentDescription }}</template>
+          </p>
+          <p class="mt-2 text-xs text-slate-600">{{ noticeText('notice') }}</p>
+        </section>
+
+        <!-- Reschedule mode, inside the notice period: the action is blocked (AC 2.4.3) -->
+        <p v-if="isBlocked" role="alert"
+          class="mt-6 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">
+          {{ noticeText('tooLate') }}
+        </p>
+
+        <!-- In follow-up and reschedule mode, the specialist is fixed -->
+        <div v-if="isFollowUpMode || isRescheduleMode" class="mt-6 rounded-lg border border-slate-200 bg-white p-4">
           <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
             {{ t.followUp.specialistHeading }}
           </p>
@@ -618,7 +741,7 @@ onMounted(loadContext)
         <SpecialistSelect v-else v-model="selectedSpecialistId" :specialists="specialists" />
 
         <!-- Week schedule -->
-        <section v-if="selectedSpecialistId" class="mt-6" aria-labelledby="schedule-heading">
+        <section v-if="selectedSpecialistId && !isBlocked" class="mt-6" aria-labelledby="schedule-heading">
           <h2 id="schedule-heading" class="text-sm">
             {{ t.availableTimes.replace('{name}', selectedSpecialistName) }}
           </h2>
@@ -647,7 +770,7 @@ onMounted(loadContext)
         </section>
 
         <!-- Visible summary of the chosen slot (not live, the live region announces the selection) -->
-        <p v-if="selectedSlotSummary" class="mt-6 text-sm font-semibold">
+        <p v-if="selectedSlotSummary && !isBlocked" class="mt-6 text-sm font-semibold">
           {{ selectedSlotSummary }}
         </p>
 
@@ -657,22 +780,23 @@ onMounted(loadContext)
         </p>
 
         <!-- Actions -->
-        <div class="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
+        <div class="mt-10 grid grid-cols-1 gap-3"
+          :class="isBlocked ? 'sm:grid-cols-1' : 'sm:grid-cols-[1fr_2fr]'">
           <button type="button" :disabled="submitting" :aria-label="t.cancelLabel"
             class="rounded-md border border-slate-400 bg-white px-4 py-2.5 text-lg font-bold hover:bg-[#eaf3fc] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12356b]"
             @click="cancel">
             {{ t.cancel }}
           </button>
-          <button type="button" :aria-disabled="isPlanDisabled" :aria-label="planButtonLabel"
+          <button v-if="!isBlocked" type="button" :aria-disabled="isPlanDisabled" :aria-label="planButtonLabel"
             class="rounded-md bg-[#12356b] px-4 py-2.5 text-lg font-bold text-white hover:bg-[#0d2a56] aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-[#12356b] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#12356b] focus-visible:ring-offset-2"
             @click="planAppointment">
-            {{ submitting ? t.planBusy : t.plan }}
+            {{ submitting ? texts.planBusy : texts.plan }}
           </button>
         </div>
       </template>
     </div>
 
-    <!-- Confirmation modal for record access (AC 2.3.3) -->
+    <!-- Confirmation modal for record access (AC 2.3.3), only used when booking from a referral -->
     <div v-if="showPrivacyModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
       <div ref="privacyDialogRef" role="dialog" aria-modal="true" tabindex="-1"
         aria-labelledby="privacy-modal-title"

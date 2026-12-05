@@ -58,8 +58,8 @@
               />
             </label>
 
-            <label class="field" for="account-role">
-              <span>{{ text.role }} *</span>
+            <div class="field">
+              <label for="account-role">{{ text.role }} *</label>
               <AccessibleSelect
                 id="account-role"
                 ref="roleSelect"
@@ -72,10 +72,10 @@
                 @update:model-value="selectRole"
                 @tab-commit="focusNextRoleField"
               />
-            </label>
+            </div>
 
-            <label v-if="form.roleName === 'Specialist'" class="field" for="account-specialty">
-              <span>{{ text.specialty }} *</span>
+            <div v-if="form.roleName === 'Specialist'" class="field">
+              <label for="account-specialty">{{ text.specialty }} *</label>
               <AccessibleSelect
                 id="account-specialty"
                 ref="specialtySelect"
@@ -91,10 +91,10 @@
               <span v-if="specialties.length === 0 && !isLoading" class="field-help">
                 {{ text.specialtyUnavailable }}
               </span>
-            </label>
+            </div>
 
-            <label v-if="form.roleName === 'GeneralPractitioner'" class="field" for="account-practice">
-              <span>{{ text.practice }} *</span>
+            <div v-if="form.roleName === 'GeneralPractitioner'" class="field">
+              <label for="account-practice">{{ text.practice }} *</label>
               <AccessibleSelect
                 id="account-practice"
                 ref="practiceSelect"
@@ -110,7 +110,26 @@
               <span v-if="practices.length === 0 && !isLoading" class="field-help">
                 {{ text.practiceUnavailable }}
               </span>
-            </label>
+            </div>
+
+            <div v-if="form.roleName === 'HealthInsurer'" class="field">
+              <label for="account-insurer">{{ text.healthInsurer }} *</label>
+              <AccessibleSelect
+                id="account-insurer"
+                ref="insurerSelect"
+                v-model="form.healthInsurerId"
+                :options="insurerOptions"
+                :placeholder="text.chooseHealthInsurer"
+                :described-by="insurers.length === 0 && !isLoading ? 'insurer-help' : ''"
+                required
+                :disabled="isLoading || isSubmitting || insurers.length === 0 || Boolean(loadError)"
+                @update:model-value="clearMessages"
+                @tab-commit="focusSubmitButton"
+              />
+              <span v-if="insurers.length === 0 && !isLoading" id="insurer-help" class="field-help">
+                {{ text.healthInsurerUnavailable }}
+              </span>
+            </div>
           </div>
 
           <div class="form-footer">
@@ -131,7 +150,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, nextTick, reactive, ref } from 'vue'
+import { computed, onMounted, nextTick, reactive, ref } from 'vue'
 import api from '@/services/api'
 import text from '@/features/accountManagement/nl.json'
 import StatusMessage from '@/components/StatusMessage.vue'
@@ -140,6 +159,7 @@ import AccessibleSelect from '@/components/AccessibleSelect.vue'
 const roles = ref([])
 const specialties = ref([])
 const practices = ref([])
+const insurers = ref([])
 const isLoading = ref(true)
 const isSubmitting = ref(false)
 const loadError = ref('')
@@ -150,8 +170,8 @@ const pageTitle = ref(null)
 const roleSelect = ref(null)
 const specialtySelect = ref(null)
 const practiceSelect = ref(null)
+const insurerSelect = ref(null)
 const submitButton = ref(null)
-let pageTitleFocusTimer
 
 const emptyForm = () => ({
   firstName: '',
@@ -160,6 +180,7 @@ const emptyForm = () => ({
   roleName: '',
   specialtyId: null,
   practiceId: null,
+  healthInsurerId: null,
 })
 
 const form = reactive(emptyForm())
@@ -175,6 +196,10 @@ const practiceOptions = computed(() => practices.value.map((practice) => ({
   value: practice.practiceId,
   label: practice.practiceName,
 })))
+const insurerOptions = computed(() => insurers.value.map((insurer) => ({
+  value: insurer.healthInsurerId,
+  label: insurer.name,
+})))
 
 function roleLabel(roleName) {
   const labels = {
@@ -183,6 +208,7 @@ function roleLabel(roleName) {
     Specialist: 'Specialist',
     Nurse: 'Verpleegkundige',
     AdministrativeStaff: 'Administratief medewerker',
+    HealthInsurer: text.healthInsurer,
   }
 
   return labels[roleName] ?? roleName
@@ -193,6 +219,7 @@ function clearMessages() {
   successMessage.value = ''
   if (form.roleName !== 'Specialist') form.specialtyId = null
   if (form.roleName !== 'GeneralPractitioner') form.practiceId = null
+  if (form.roleName !== 'HealthInsurer') form.healthInsurerId = null
 }
 
 function selectRole(roleName) {
@@ -219,6 +246,7 @@ async function focusNextRoleField(roleName) {
   await nextTick()
   if (roleName === 'Specialist' && specialties.value.length > 0) specialtySelect.value?.focus()
   else if (roleName === 'GeneralPractitioner' && practices.value.length > 0) practiceSelect.value?.focus()
+  else if (roleName === 'HealthInsurer' && insurers.value.length > 0) insurerSelect.value?.focus()
   else submitButton.value?.focus()
 }
 
@@ -234,17 +262,21 @@ async function focusFeedback() {
 }
 
 onMounted(async () => {
-  pageTitleFocusTimer = window.setTimeout(() => pageTitle.value?.focus(), 100)
+  if (!document.activeElement || document.activeElement === document.body) {
+    pageTitle.value?.focus()
+  }
   try {
-    const [rolesResponse, specialtiesResponse, practicesResponse] = await Promise.all([
+    const [rolesResponse, specialtiesResponse, practicesResponse, insurersResponse] = await Promise.all([
       api.get('/admin/accounts/roles'),
       api.get('/admin/accounts/specialties'),
       api.get('/admin/accounts/practices'),
+      api.get('/admin/accounts/health-insurers'),
     ])
 
     roles.value = rolesResponse.data
     specialties.value = specialtiesResponse.data
     practices.value = practicesResponse.data
+    insurers.value = insurersResponse.data
   } catch (error) {
     loadError.value = error.response?.status === 403
       ? text.adminRequired
@@ -255,8 +287,6 @@ onMounted(async () => {
     isLoading.value = false
   }
 })
-
-onUnmounted(() => window.clearTimeout(pageTitleFocusTimer))
 
 async function createAccount() {
   clearMessages()
@@ -280,6 +310,12 @@ async function createAccount() {
     return
   }
 
+  if (form.roleName === 'HealthInsurer' && !form.healthInsurerId) {
+    errorMessage.value = text.healthInsurerRequired
+    await focusFeedback()
+    return
+  }
+
   isSubmitting.value = true
   try {
     const request = {
@@ -291,6 +327,7 @@ async function createAccount() {
 
     if (form.roleName === 'Specialist') request.specialtyId = form.specialtyId
     if (form.roleName === 'GeneralPractitioner') request.practiceId = form.practiceId
+    if (form.roleName === 'HealthInsurer') request.healthInsurerId = form.healthInsurerId
 
     const response = await api.post('/admin/accounts', request)
     const created = response.data

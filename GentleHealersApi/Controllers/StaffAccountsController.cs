@@ -8,10 +8,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace GentleHealersApi.Controllers
 {
-    /// <summary>Provides system-administrator operations for staff accounts.</summary>
+    /// <summary>Provides authorized operations for creating staff accounts.</summary>
     [ApiController]
     [Route("api/admin/accounts")]
-    [Authorize(Roles = "SystemAdministrator")]
+    [Authorize(Roles = "SystemAdministrator,AdministrativeStaff")]
     public sealed class StaffAccountsController : ControllerBase
     {
         private readonly IUserService _userService;
@@ -37,12 +37,12 @@ namespace GentleHealersApi.Controllers
             _logger = logger;
         }
 
-        /// <summary>Returns selectable roles, excluding Patient and HealthInsurer.</summary>
+        /// <summary>Returns staff roles that the caller may assign.</summary>
         [HttpGet("roles")]
         [ProducesResponseType(typeof(List<RoleDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<List<RoleDto>>> GetAvailableRoles()
         {
-            return Ok(await _roleService.GetAccountCreationRolesAsync());
+            return Ok(await GetAssignableRolesAsync());
         }
 
         /// <summary>Returns the existing specialties that can be linked to a Specialist account.</summary>
@@ -63,6 +63,25 @@ namespace GentleHealersApi.Controllers
             return Ok(await _practiceService.GetAvailablePracticesAsync(administratorUserId));
         }
 
+        /// <summary>Returns existing insurers for assigning a HealthInsurer account.</summary>
+        [HttpGet("health-insurers")]
+        [ProducesResponseType(typeof(List<HealthInsurerOptionDto>), StatusCodes.Status200OK)]
+        public async Task<ActionResult<List<HealthInsurerOptionDto>>> GetAvailableHealthInsurers()
+        {
+            return Ok(await _userService.GetAvailableHealthInsurersAsync(User.GetUserIdFromClaims()));
+        }
+
+        private async Task<List<RoleDto>> GetAssignableRolesAsync()
+        {
+            var roles = await _roleService.GetAccountCreationRolesAsync();
+            if (!User.IsInRole("SystemAdministrator"))
+            {
+                roles.RemoveAll(role => string.Equals(role.Name, "SystemAdministrator", StringComparison.OrdinalIgnoreCase));
+            }
+
+            return roles;
+        }
+
         /// <summary>Creates an invited staff account with one of the selectable roles.</summary>
         [HttpPost]
         [ProducesResponseType(typeof(UserCreatedDto), StatusCodes.Status201Created)]
@@ -70,7 +89,7 @@ namespace GentleHealersApi.Controllers
         [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<ActionResult<UserCreatedDto>> CreateAccount([FromBody] CreateStaffAccountDto dto)
         {
-            var availableRoles = await _roleService.GetAccountCreationRolesAsync();
+            var availableRoles = await GetAssignableRolesAsync();
             var selectedRole = availableRoles.FirstOrDefault(role =>
                 string.Equals(role.Name, dto.RoleName?.Trim(), StringComparison.OrdinalIgnoreCase));
 
@@ -87,6 +106,8 @@ namespace GentleHealersApi.Controllers
                 selectedRole.Name, "Specialist", StringComparison.OrdinalIgnoreCase);
             bool isGeneralPractitioner = string.Equals(
                 selectedRole.Name, "GeneralPractitioner", StringComparison.OrdinalIgnoreCase);
+            bool isHealthInsurer = string.Equals(
+                selectedRole.Name, "HealthInsurer", StringComparison.OrdinalIgnoreCase);
 
             if (isSpecialist && dto.SpecialtyId is null)
             {
@@ -108,9 +129,19 @@ namespace GentleHealersApi.Controllers
                 return BadRequest(new { message = "Een huisartsenpraktijk kan alleen aan een GeneralPractitioner-account worden gekoppeld." });
             }
 
+            if (isHealthInsurer && dto.HealthInsurerId is null)
+            {
+                return BadRequest(new { message = "Kies een zorgverzekeraar voor het zorgverzekeraarsaccount." });
+            }
+
+            if (!isHealthInsurer && dto.HealthInsurerId is not null)
+            {
+                return BadRequest(new { message = "Een zorgverzekeraar kan alleen aan een zorgverzekeraarsaccount worden gekoppeld." });
+            }
+
             try
             {
-                int administratorUserId = User.GetUserIdFromClaims();
+                int creatorUserId = User.GetUserIdFromClaims();
                 var userDto = new CreateUserDto
                 {
                     FirstName = dto.FirstName,
@@ -119,13 +150,16 @@ namespace GentleHealersApi.Controllers
                     RoleName = selectedRole.Name
                 };
 
-                var created = isSpecialist
-                    ? await _userService.CreateSpecialistAccountAsync(
-                        userDto, administratorUserId, dto.SpecialtyId!.Value)
-                    : isGeneralPractitioner
-                        ? await _userService.CreateGeneralPractitionerAccountAsync(
-                            userDto, administratorUserId, dto.PracticeId!.Value)
-                        : await _userService.CreateUserAsync(userDto, administratorUserId);
+                var created = selectedRole.Name.ToUpperInvariant() switch
+                {
+                    "SPECIALIST" => await _userService.CreateSpecialistAccountAsync(
+                        userDto, creatorUserId, dto.SpecialtyId!.Value),
+                    "GENERALPRACTITIONER" => await _userService.CreateGeneralPractitionerAccountAsync(
+                        userDto, creatorUserId, dto.PracticeId!.Value),
+                    "HEALTHINSURER" => await _userService.CreateHealthInsurerAccountAsync(
+                        userDto, creatorUserId, dto.HealthInsurerId!.Value),
+                    _ => await _userService.CreateUserAsync(userDto, creatorUserId)
+                };
 
                 try
                 {
@@ -140,6 +174,12 @@ namespace GentleHealersApi.Controllers
                 {
                     _logger.LogError(exception,
                         "Failed to send activation email for staff account {UserId}.", created.UserId);
+                }
+
+                if (!User.IsInRole("SystemAdministrator"))
+                {
+                    // Staff may invite a user. Only the recipient may use the emailed activation link.
+                    created.ActivationLink = string.Empty;
                 }
 
                 return StatusCode(StatusCodes.Status201Created, created);

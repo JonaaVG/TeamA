@@ -38,24 +38,13 @@
           </div>
         </details>
 
-        <!-- Temporarily hidden: this duplicates the patient referral link in the expandable menu.
         <RouterLink
           v-if="userRole === 'Patient'"
           class="nav-menu-link"
-          :to="{ name: 'patient-referral-booking' }"
+          :to="{ name: 'patient-profile' }"
           @click="close"
         >
-          {{ referralBookingText.title }}
-        </RouterLink>
-        -->
-
-        <RouterLink
-          v-if="userRole === 'Specialist'"
-          class="nav-menu-link"
-          :to="{ name: 'specialist-appointments' }"
-          @click="close"
-        >
-          {{ specialistAppointmentsText.title }}
+          Mijn gegevens
         </RouterLink>
 
         <RouterLink
@@ -91,8 +80,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopNavigation from '@/components/TopNavigation.vue'
-import referralBookingText from '@/features/referralBooking/nl.json'
-import specialistAppointmentsText from '@/features/specialistAppointments/nl.json'
 import patientPracticeImportText from '@/features/patientPracticeImport/nl.json'
 import { canImportTreatmentCodes } from '@/features/treatmentCodes/access'
 import nl from '@/features/treatmentCodes/nl.json'
@@ -168,7 +155,9 @@ const roleMenuSections = computed(() => {
       },
       {
         label: 'Specialist',
-        items: [{ label: 'Google calendar koppelen', to: '/specialist/agenda-koppeling' }],
+        items: [{ label: 'Google calendar koppelen', to: '/specialist/agenda-koppeling' },
+                { label: 'Agenda', to: '/specialist/agenda' }
+        ],
       },
     ],
     AdministrativeStaff: [
@@ -176,11 +165,19 @@ const roleMenuSections = computed(() => {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
       },
+      {
+        label: 'Gebruikersbeheer',
+        items: [{ label: 'Account aanmaken', to: '/beheer/accounts/aanmaken' }],
+      },
     ],
     Patient: [
       {
         label: 'Doorverwijzingen',
         items: [{ label: 'Doorverwijzingen', to: '/patient/doorverwijzingen' }],
+      },
+      {
+        label: 'Afspraken',
+        items: [{ label: 'Afspraken', to: '/patient/afspraken' }],
       },
     ]
   }

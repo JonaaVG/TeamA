@@ -61,11 +61,11 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         Assert.IsFalse(observerSchedule.WaitForSlots().Contains(slot),
             "Na bevestiging mag het tijdslot niet meer beschikbaar zijn voor een andere patiënt.");
 
-        ShowSpecialistAppointments(_driver, scenario.Specialists[0].Account);
+        OpenSpecialistAgenda(_driver, scenario.Specialists[0].Account);
+        SelectSpecialistAgendaDay(_driver, slot.Date);
         var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
-        var row = WaitForPatientRows(_driver, patientName).Single();
-        row.FindElement(By.TagName("button")).Click();
-        AssertDisplayedAppointmentTime(_driver, slot);
+        var appointment = FindPatientAppointments(_driver, patientName).Single();
+        AssertDisplayedAppointmentTime(appointment, slot);
     }
 
     [TestMethod]
@@ -82,13 +82,15 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         Assert.AreEqual(1, booking.Count);
         AssertBookingMatches(scenario, booking[0], slot);
 
-        ShowSpecialistAppointments(_driver, scenario.Specialists[0].Account);
+        OpenSpecialistAgenda(_driver, scenario.Specialists[0].Account);
+        SelectSpecialistAgendaDay(_driver, slot.Date);
         _driver.Navigate().Refresh();
+        SelectSpecialistAgendaDay(_driver, slot.Date);
+
         var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
-        var rows = WaitForPatientRows(_driver, patientName);
-        Assert.AreEqual(1, rows.Count, "Na verversen hoort de afspraak één keer zichtbaar te zijn.");
-        rows[0].FindElement(By.TagName("button")).Click();
-        AssertDisplayedAppointmentTime(_driver, slot);
+        var appointments = FindPatientAppointments(_driver, patientName);
+        Assert.AreEqual(1, appointments.Count, "Na verversen hoort de afspraak één keer zichtbaar te zijn.");
+        AssertDisplayedAppointmentTime(appointments[0], slot);
 
         var state = _factory.ReadBookingState(scenario);
         Assert.AreEqual(1, state.AppointmentCount);
@@ -154,9 +156,10 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         Assert.AreEqual("Open", state.ReferralTreatmentStatus);
         Assert.IsTrue(_schedule.ReadSlots().Contains(slot), "Het afgebroken tijdslot moet beschikbaar blijven.");
 
-        ShowSpecialistAppointments(_driver, scenario.Specialists[0].Account);
-        Assert.IsFalse(_driver.FindElements(By.CssSelector("main ul > li"))
-            .Any(row => row.Text.Contains(_factory.ReadPatientName(scenario.PatientAccount.UserId), StringComparison.Ordinal)));
+        OpenSpecialistAgenda(_driver, scenario.Specialists[0].Account);
+        SelectSpecialistAgendaDay(_driver, slot.Date);
+        var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
+        Assert.AreEqual(0, FindPatientAppointments(_driver, patientName).Count);
     }
 
     [TestMethod]
@@ -231,11 +234,11 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         AssertBookingMatches(scenario, bookings[0], slot);
         Assert.AreEqual("Scheduled", _factory.ReadBookingState(scenario).ReferralTreatmentStatus);
 
-        ShowSpecialistAppointments(_driver, scenario.Specialists[0].Account);
-        var name = _factory.ReadPatientName(scenario.PatientAccount.UserId);
-        var row = WaitForPatientRows(_driver, name).Single();
-        row.FindElement(By.TagName("button")).Click();
-        AssertDisplayedAppointmentTime(_driver, slot);
+        OpenSpecialistAgenda(_driver, scenario.Specialists[0].Account);
+        SelectSpecialistAgendaDay(_driver, slot.Date);
+        var patientName = _factory.ReadPatientName(scenario.PatientAccount.UserId);
+        var appointment = FindPatientAppointments(_driver, patientName).Single();
+        AssertDisplayedAppointmentTime(appointment, slot);
     }
 
     [TestMethod]
@@ -370,7 +373,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
     private static void WaitForReferralOverview(IWebDriver driver) =>
         CreateWait(driver).Until(current => current.Url.Contains("/patient/doorverwijzingen", StringComparison.Ordinal));
 
-    private static void ShowSpecialistAppointments(IWebDriver driver, TestUserAccount specialist)
+    private static void OpenSpecialistAgenda(IWebDriver driver, TestUserAccount specialist)
     {
         driver.Navigate().GoToUrl(BaseUrl);
         ((IJavaScriptExecutor)driver).ExecuteScript(
@@ -379,31 +382,50 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         var login = new LoginPage(driver);
         login.Login(specialist.Email, specialist.Password);
         Assert.IsFalse(login.HasErrorMessage(), login.GetErrorMessage());
-        driver.Navigate().GoToUrl($"{BaseUrl}/specialist/afspraken");
-        CreateWait(driver).Until(current => current.FindElements(By.Id("page-title"))
-            .Any(element => element.Displayed && !string.IsNullOrWhiteSpace(element.Text)));
-        CreateWait(driver).Until(current =>
-            current.FindElements(By.CssSelector("main ul > li")).Any(element => element.Displayed) ||
-            current.FindElements(By.XPath("//main//*[normalize-space()='Er zijn geen afspraken.']"))
-                .Any(element => element.Displayed) ||
-            current.FindElements(By.CssSelector("main p[role='alert']")).Any(element => element.Displayed));
+        driver.Navigate().GoToUrl($"{BaseUrl}/specialist/agenda");
     }
 
-    private static IReadOnlyList<IWebElement> WaitForPatientRows(IWebDriver driver, string patientName) =>
-        CreateWait(driver).Until<IReadOnlyList<IWebElement>>(current =>
-        {
-            var rows = current.FindElements(By.CssSelector("main ul > li"))
-                .Where(row => row.Displayed && row.Text.Contains(patientName, StringComparison.Ordinal)).ToArray();
-            return rows.Length > 0 ? rows : null!;
-        });
-
-    private static void AssertDisplayedAppointmentTime(IWebDriver driver, DisplayedScheduleSlot slot)
+    private static void SelectSpecialistAgendaDay(IWebDriver driver, DateOnly date)
     {
-        string dateTime = CreateWait(driver).Until(current => current.FindElements(By.CssSelector("main time"))
-            .FirstOrDefault(element => element.Displayed)?.GetDomAttribute("datetime"));
-        var shown = DateTime.Parse(dateTime, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-        Assert.AreEqual(slot.Date, DateOnly.FromDateTime(shown));
-        Assert.AreEqual(slot.StartTime, TimeOnly.FromDateTime(shown));
+        var wait = CreateWait(driver);
+        wait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+        var localDate = ((IJavaScriptExecutor)driver).ExecuteScript(
+            "return new Date().toLocaleDateString('sv-SE');") as string
+            ?? throw new InvalidOperationException("De browserdatum kon niet worden uitgelezen.");
+        var today = DateOnly.ParseExact(localDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        int targetDayIndex = ((int)date.DayOfWeek + 6) % 7;
+        int todayIndex = ((int)today.DayOfWeek + 6) % 7;
+        int weekOffset = (date.AddDays(-targetDayIndex).DayNumber - today.AddDays(-todayIndex).DayNumber) / 7;
+
+        var weekButton = weekOffset < 0
+            ? By.XPath("//*[@role='tablist']/preceding-sibling::button[1]")
+            : By.CssSelector("[role='tablist'] + button");
+        for (int i = 0; i < Math.Abs(weekOffset); i++)
+        {
+            wait.Until(current => current.FindElement(weekButton)).Click();
+        }
+
+        wait.Until(current => current.FindElement(By.Id($"day-tab-{targetDayIndex}"))).Click();
+
+        string expectedDay = date.ToString("dddd d MMMM", CultureInfo.GetCultureInfo("nl-NL"));
+        wait.Until(current =>
+            string.Equals(current.FindElement(By.CssSelector("#day-panel > h2")).Text,
+                expectedDay, StringComparison.OrdinalIgnoreCase) &&
+            current.FindElements(By.CssSelector("#day-panel > p:not([role]), #day-panel > ul"))
+                .Any(element => element.Displayed));
+    }
+
+    private static IReadOnlyList<IWebElement> FindPatientAppointments(IWebDriver driver, string patientName) =>
+        driver.FindElements(By.CssSelector("#day-panel article"))
+            .Where(appointment => appointment.Displayed && appointment
+                .FindElements(By.XPath(".//dt[normalize-space(.)='Patiënt:']/following-sibling::dd[1]"))
+                .Any(name => string.Equals(name.Text, patientName, StringComparison.Ordinal)))
+            .ToArray();
+
+    private static void AssertDisplayedAppointmentTime(IWebElement appointment, DisplayedScheduleSlot slot)
+    {
+        string startTime = appointment.FindElement(By.TagName("h3")).Text.Split('–', 2)[0].Trim();
+        Assert.AreEqual(slot.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture), startTime);
     }
 
     private static WebDriverWait CreateWait(IWebDriver driver) => new(driver, TimeSpan.FromSeconds(15));

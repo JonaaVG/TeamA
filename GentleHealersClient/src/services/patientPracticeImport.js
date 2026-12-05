@@ -43,4 +43,3 @@ export async function importPatientPractice(file) {
   const response = await api.post(endpoint, createForm(file))
   return readPatientPracticeImportResult(response.data)
 }
-

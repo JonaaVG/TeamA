@@ -21,6 +21,13 @@ namespace GentleHealersApi.Services.Interfaces
         Task<UserCreatedDto> CreateGeneralPractitionerAccountAsync(
             CreateUserDto dto, int administratorUserId, int practiceId);
 
+        /// <summary>Returns existing insurers for staff-account creation.</summary>
+        Task<List<HealthInsurerOptionDto>> GetAvailableHealthInsurersAsync(int creatorUserId);
+
+        /// <summary>Creates a HealthInsurer account and its link to an existing insurer atomically.</summary>
+        Task<UserCreatedDto> CreateHealthInsurerAccountAsync(
+            CreateUserDto dto, int creatorUserId, int healthInsurerId);
+
         Task<UserCreatedDto> CreateUserAsync(
             CreateUserDto dto, SqlConnection connection, SqlTransaction transaction);
 

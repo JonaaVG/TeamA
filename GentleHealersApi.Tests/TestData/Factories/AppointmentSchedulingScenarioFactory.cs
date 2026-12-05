@@ -257,7 +257,8 @@ public sealed class AppointmentSchedulingScenarioFactory
         SetSessionUser(connection, scenario.Practitioner.UserId);
         using var command = new SqlCommand("""
             UPDATE referral
-            SET referral.CreatedAt = @CreatedAt
+            SET referral.CreatedAt = @CreatedAt,
+                referral.ExpiresAt = DATEADD(DAY, 14, @CreatedAt)
             FROM dbo.Referral AS referral
             INNER JOIN dbo.ReferralTreatment AS treatment ON treatment.ReferralId = referral.ReferralId
             WHERE treatment.ReferralTreatmentId = @ReferralTreatmentId;

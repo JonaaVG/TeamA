@@ -90,8 +90,7 @@ const routes = [
   {
     path: '/patient/doorverwijzing',
     name: 'patient-referral-booking',
-    component: () => import('../views/Patient/PatientReferralBookingPage.vue'),
-    meta: { auth: true, roles: ['Patient'] },
+    redirect: { name: 'referral-overview' },
   },
   {
     // Patient picks a specialist and a time slot for a referral treatment
@@ -102,27 +101,71 @@ const routes = [
     props: (route) => ({ referralTreatmentId: Number(route.params.referralTreatmentId) }),
   },
   {
-  // Specialist books a follow-up directly after a completed appointment
-  path: '/specialist/patienten/:patientId/afspraken/:previousAppointmentId/vervolgafspraak',
-  name: 'specialist-follow-up-scheduling',
-  component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
-  meta: { auth: true, roles: ['Specialist'] },
-  props: (route) => ({
-    patientId: Number(route.params.patientId),
-    previousAppointmentId: Number(route.params.previousAppointmentId),
-  }),
-},
+    // Specialist books a follow-up directly after a completed appointment
+    path: '/specialist/patienten/:patientId/afspraken/:previousAppointmentId/vervolgafspraak',
+    name: 'specialist-follow-up-scheduling',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Specialist'] },
+    props: (route) => ({
+      patientId: Number(route.params.patientId),
+      previousAppointmentId: Number(route.params.previousAppointmentId),
+    }),
+  },
+  {
+    // Patient moves an existing appointment to another time slot
+    path: '/patient/afspraken/:appointmentId/verzetten',
+    name: 'patient-appointment-reschedule',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+    props: (route) => ({ appointmentId: Number(route.params.appointmentId) }),
+  },
   {
     path: '/admin/locaties',
     name: 'location-management',
-    component: () => import('@/views/SystemAdministrator/LocationManagementPage.vue'),
-    meta: { requiresRole: 'SystemAdministrator' },
+    component: () => import('@/views/Systemadministrator/LocationManagementPage.vue'),
+    meta: { auth: true, roles: ['SystemAdministrator'] },
+  },
+  {
+    path: '/patient/profiel',
+    name: 'patient-profile',
+    component: () => import('../views/Patient/PatientProfilePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
   },
   {
     path: '/specialist/afspraken',
     name: 'specialist-appointments',
-    component: () => import('../views/Specialist/SpecialistAppointmentsPage.vue'),
-    meta: { auth: true, roles: ['Specialist'] },
+    redirect: { name: 'specialist-agenda' },
+  },
+  {
+    // Patient: own appointments
+    path: '/patient/afspraken',
+    name: 'patient-appointments',
+    component: () => import('../views/Patient/PatientAppointmentsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['Patient'],
+    },
+  },
+  {
+    // Administrative staff: appointments of a specific patient
+    path: '/patienten/:patientId/afspraken',
+    name: 'admin-patient-appointments',
+    component: () => import('../views/Patient/PatientAppointmentsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['AdministrativeStaff'],
+    },
+    props: true,
+  },
+  {
+    // Specialist: weekly agenda
+    path: '/specialist/agenda',
+    name: 'specialist-agenda',
+    component: () => import('../views/Specialist/SpecialistAgendaPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['Specialist'],
+    },
   },
   {
     path: '/rol/management',
@@ -134,12 +177,18 @@ const routes = [
     }
   },
   {
+    path: '/specialist/agenda-koppeling',
+    name: 'google-calendar-settings',
+    component: () => import('../views/Specialist/SpecialistCalendarSettings.vue'),
+    meta: { auth: true, roles: ['Specialist'] },
+  },
+  {
     path: '/beheer/accounts/aanmaken',
     name: 'account-management',
     component: () => import('../views/Systemadministrator/AccountManagementPage.vue'),
     meta: {
       auth: true,
-      roles: ['SystemAdministrator'],
+      roles: ['SystemAdministrator', 'AdministrativeStaff'],
     }
   },
   {
@@ -150,12 +199,6 @@ const routes = [
       auth: true,
       roles: ['SystemAdministrator'],
     }
-  },
-  {
-    path: '/specialist/agenda-koppeling',
-    name: 'google-calendar-settings',
-    component: () => import('../views/Specialist/SpecialistCalendarSettings.vue'),
-    meta: { requiresAuth: true, roles: ['Specialist'] },
   },
 
   {

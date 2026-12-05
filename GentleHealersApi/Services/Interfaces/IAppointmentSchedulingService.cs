@@ -32,4 +32,11 @@ Task<BookingResult> BookFollowUpAppointmentAsync(
     int userId, CreateFollowUpAppointmentRequest request, CancellationToken ct);
     Task<AppointmentConfirmationMailDto?> GetConfirmationMailAsync(
     int userId, int appointmentId, CancellationToken ct);
+
+    Task<RescheduleContextDto?> GetRescheduleContextAsync(int userId, int appointmentId, CancellationToken ct);
+  Task<WeekScheduleDto?> GetRescheduleWeekScheduleAsync(int userId, int appointmentId, DateTime? weekStart, CancellationToken ct);
+  Task<BookingResult> RescheduleAppointmentAsync(int userId, int appointmentId, DateTime startTime, CancellationToken ct);
+  Task<CancelResult> CancelOwnAppointmentAsync(int userId, int appointmentId, bool revokeAccess, CancellationToken ct);
+  Task<int> GetChangeCancelNoticeHoursAsync(int userId, CancellationToken ct);
 }
+
