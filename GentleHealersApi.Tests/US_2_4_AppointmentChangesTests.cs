@@ -15,6 +15,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
     private const string FixturePassword = "AppointmentScenario!46";
     private const string Planned = "Not completed";
     private static readonly Lazy<string> PasswordHash = new(() => BCrypt.Net.BCrypt.HashPassword(FixturePassword));
+    private static readonly By CancelButton = By.XPath(".//button[normalize-space(.)='Annuleren']");
 
     // Checks that cancelling more than 48 hours ahead frees the slot and makes the treatment available to book again.
     [TestMethod]
@@ -57,7 +58,7 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
     {
         var scenario = CreateScenario(hoursUntilAppointment: 24);
         SignInAsPatient(scenario);
-        var button = Card(scenario).FindElements(By.CssSelector("button[aria-label^='Afspraak annuleren']")).FirstOrDefault();
+        var button = Card(scenario).FindElements(CancelButton).FirstOrDefault();
         if (button is not null && button.Displayed && button.Enabled)
         {
             button.Click();
@@ -189,11 +190,11 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
         Wait.Until(driver => driver.FindElements(locator).FirstOrDefault(element => element.Displayed))!;
 
     private IWebElement Card(Scenario scenario) =>
-        Visible(By.CssSelector($"article[aria-labelledby='appointment-{scenario.AppointmentId}']"));
+        Visible(By.XPath($"//main//article[.//li[normalize-space(.)='{scenario.Description}']]"));
 
     private void Cancel(Scenario scenario, bool? expectsChoice = null, bool revokeAccess = false)
     {
-        Card(scenario).FindElement(By.CssSelector("button[aria-label^='Afspraak annuleren']")).Click();
+        Card(scenario).FindElement(CancelButton).Click();
         var dialog = Visible(By.CssSelector("dialog[open]"));
         if (expectsChoice is not null)
         {

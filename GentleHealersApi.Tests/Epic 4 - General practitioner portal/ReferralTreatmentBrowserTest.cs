@@ -268,25 +268,26 @@ public abstract class ReferralTreatmentBrowserTest
 
         // The specialist agenda opens on today's schedule.
         var startTime = DateTime.Today.AddHours(10);
-        var appointmentId = (int)Scalar("""
+        Execute("""
             INSERT INTO dbo.Appointment
                 (ReferralTreatmentId, PatientId, SpecialistId, SpecialtyId, StartTime, DurationQuarters, CreatedByUserId)
             SELECT t.ReferralTreatmentId, @Patient, @Specialist, c.SpecialtyId, @Start, t.DurationQuarters, @Creator
             FROM dbo.ReferralTreatment AS t
             JOIN dbo.TreatmentCode AS c ON c.TreatmentCodeId = t.TreatmentCodeId
             WHERE t.ReferralTreatmentId = @Treatment;
-            SELECT CONVERT(int, SCOPE_IDENTITY());
             """,
             ("@Treatment", treatment.Id), ("@Patient", Patient.Id), ("@Specialist", specialistId),
             ("@Start", startTime), ("@Creator", _practitioner.UserId));
         SignIn(specialist);
         OpenPortalMenuLink("/specialist/agenda");
 
-        var card = Wait.Until(driver => driver.FindElements(
-                By.CssSelector($"#day-panel article[aria-labelledby='appointment-{appointmentId}']"))
-            .FirstOrDefault(element => element.Displayed));
-        Assert.IsTrue(card.Text.Contains(Patient.Account.LastName, StringComparison.Ordinal),
-            "The specialist must see the selected patient's appointment in the agenda.");
+        var patientName = $"{Patient.Account.FirstName} {Patient.Account.LastName}";
+        var startTimeLabel = startTime.ToString("HH:mm", CultureInfo.InvariantCulture);
+        var patientField = By.XPath(".//dt[normalize-space(.)='Patiënt:']/following-sibling::dd[1]");
+        var card = Wait.Until(driver => driver.FindElements(By.CssSelector("#day-panel article"))
+            .SingleOrDefault(element => element.Displayed &&
+                element.FindElements(patientField).Any(name => name.Text == patientName) &&
+                element.FindElement(By.TagName("h3")).Text.StartsWith(startTimeLabel, StringComparison.Ordinal)));
 
         var noteDetails = card.FindElements(
             By.XPath(".//details[summary[normalize-space()='Toelichting van de huisarts']]")).SingleOrDefault();
