@@ -80,4 +80,41 @@
   <data name="Referral_Footer" xml:space="preserve">
     <value>Verwachtte u deze e-mail niet? Neem dan contact op met uw huisarts.</value>
   </data>
+  <!-- Afspraakbevestiging -->
+  <data name="AppointmentConfirmation_Subject" xml:space="preserve">
+    <value>Bevestiging van uw afspraak</value>
+  </data>
+  <data name="AppointmentConfirmation_Title" xml:space="preserve">
+    <value>Uw afspraak is bevestigd</value>
+  </data>
+  <data name="AppointmentConfirmation_Intro" xml:space="preserve">
+    <value>Uw afspraak is ingepland. Hieronder vindt u de gegevens en wat u vooraf moet weten.</value>
+  </data>
+  <data name="AppointmentConfirmation_Date" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="AppointmentConfirmation_Time" xml:space="preserve">
+    <value>Tijd</value>
+  </data>
+  <data name="AppointmentConfirmation_Department" xml:space="preserve">
+    <value>Afdeling</value>
+  </data>
+  <data name="AppointmentConfirmation_Specialist" xml:space="preserve">
+    <value>Specialist</value>
+  </data>
+  <data name="AppointmentConfirmation_Location" xml:space="preserve">
+    <value>Adres</value>
+  </data>
+  <data name="AppointmentConfirmation_Preparation" xml:space="preserve">
+    <value>Voorbereiding</value>
+  </data>
+  <data name="AppointmentConfirmation_NoPreparation" xml:space="preserve">
+    <value>Voor deze behandeling is geen bijzondere voorbereiding nodig.</value>
+  </data>
+  <data name="AppointmentConfirmation_Button" xml:space="preserve">
+    <value>Bekijk mijn afspraken</value>
+  </data>
+  <data name="AppointmentConfirmation_Footer" xml:space="preserve">
+    <value>Kunt u niet komen? Annuleer of verplaats uw afspraak dan tijdig via het patiëntenportaal.</value>
+  </data>
 </root>

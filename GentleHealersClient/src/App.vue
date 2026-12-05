@@ -28,7 +28,7 @@
           <div class="nav-submenu">
             <RouterLink
               v-for="item in section.items"
-              :key="item.to"
+              :key="item.label"
               class="nav-menu-link"
               :to="item.to"
               @click="close"
@@ -129,13 +129,16 @@ const profileName = computed(() => {
   // the API includes name claims or provides a current-user endpoint.
   return fullName || claims.value?.email || 'Gebruiker'
 })
-
 const roleMenuSections = computed(() => {
   const menus = {
     SystemAdministrator: [
       {
         label: 'Gebruikersbeheer',
         items: [{ label: 'Rollen en rechten', to: '/rol/management' }],
+      },
+      {
+        label: 'Locaties',
+        items: [{ label: 'Locaties beheren', to: '/admin/locaties' }],
       },
     ],
     GeneralPractitioner: [
@@ -156,11 +159,27 @@ const roleMenuSections = computed(() => {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
       },
+      {
+        label: 'Specialist',
+        items: [{ label: 'Google calendar koppelen', to: '/specialist/agenda-koppeling' },
+                { label: 'Agenda', to: '/specialist/agenda' }
+        ],
+      },
     ],
     AdministrativeStaff: [
       {
         label: 'Patiënten',
         items: [{ label: 'Patiënt zoeken', to: '/patient/zoeken' }],
+      },
+    ],
+    Patient: [
+      {
+        label: 'Doorverwijzingen',
+        items: [{ label: 'Doorverwijzingen', to: '/patient/doorverwijzingen' }],
+      },
+      {
+        label: 'Afspraken',
+        items: [{ label: 'Afspraken', to: '/patient/afspraken' }],
       },
     ]
   }

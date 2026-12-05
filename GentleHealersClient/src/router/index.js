@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { canImportTreatmentCodes, getTreatmentCodeClaims } from '@/features/treatmentCodes/access'
 import DashboardPage from '@/views/DashboardPage.vue'
-import {parseJwt} from '@/services/JwtParser.js'
+import { parseJwt } from '@/services/JwtParser.js'
 
 // Define the routes array first
 const routes = [
@@ -80,15 +80,88 @@ const routes = [
   },
   {
     path: '/patient/doorverwijzingen',
+    name: 'referral-overview',
+    component: () => import('../views/Patient/PatientReferralOverview.vue'),
+    meta: {
+      auth: true,
+      roles: ['Patient']
+    }
+  },
+  {
+    path: '/patient/doorverwijzing',
     name: 'patient-referral-booking',
     component: () => import('../views/Patient/PatientReferralBookingPage.vue'),
     meta: { auth: true, roles: ['Patient'] },
+  },
+  {
+    // Patient picks a specialist and a time slot for a referral treatment
+    path: '/patient/verwijzingen/:referralTreatmentId/afspraak-plannen',
+    name: 'patient-appointment-scheduling',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+    props: (route) => ({ referralTreatmentId: Number(route.params.referralTreatmentId) }),
+  },
+  {
+    // Specialist books a follow-up directly after a completed appointment
+    path: '/specialist/patienten/:patientId/afspraken/:previousAppointmentId/vervolgafspraak',
+    name: 'specialist-follow-up-scheduling',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Specialist'] },
+    props: (route) => ({
+      patientId: Number(route.params.patientId),
+      previousAppointmentId: Number(route.params.previousAppointmentId),
+    }),
+  },
+  {
+    // Patient moves an existing appointment to another time slot
+    path: '/patient/afspraken/:appointmentId/verzetten',
+    name: 'patient-appointment-reschedule',
+    component: () => import('../views/Patient/AppointmentSchedulePage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
+    props: (route) => ({ appointmentId: Number(route.params.appointmentId) }),
+  },
+  {
+    path: '/admin/locaties',
+    name: 'location-management',
+    component: () => import('@/views/SystemAdministrator/LocationManagementPage.vue'),
+    meta: { requiresRole: 'SystemAdministrator' },
   },
   {
     path: '/specialist/afspraken',
     name: 'specialist-appointments',
     component: () => import('../views/Specialist/SpecialistAppointmentsPage.vue'),
     meta: { auth: true, roles: ['Specialist'] },
+  },
+  {
+    // Patient: own appointments
+    path: '/patient/afspraken',
+    name: 'patient-appointments',
+    component: () => import('../views/Patient/PatientAppointmentsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['Patient'],
+    },
+  },
+  {
+    // Administrative staff: appointments of a specific patient
+    path: '/patienten/:patientId/afspraken',
+    name: 'admin-patient-appointments',
+    component: () => import('../views/Patient/PatientAppointmentsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['AdministrativeStaff'],
+    },
+    props: true,
+  },
+  {
+    // Specialist: weekly agenda
+    path: '/specialist/agenda',
+    name: 'specialist-agenda',
+    component: () => import('../views/Specialist/SpecialistAgendaPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['Specialist'],
+    },
   },
   {
     path: '/rol/management',
@@ -99,13 +172,19 @@ const routes = [
       roles: ['SystemAdministrator'],
     }
   },
+  {
+    path: '/specialist/agenda-koppeling',
+    name: 'google-calendar-settings',
+    component: () => import('../views/Specialist/SpecialistCalendarSettings.vue'),
+    meta: { requiresAuth: true, roles: ['Specialist'] },
+  },
 
   {
-  path: '/access-denied',
-  name: 'accessDenied',
-  component: () => import('../views/AccessDeniedPage.vue'),
-  meta: { auth: true },
-}
+    path: '/access-denied',
+    name: 'accessDenied',
+    component: () => import('../views/AccessDeniedPage.vue'),
+    meta: { auth: true },
+  }
 ]
 
 const router = createRouter({
@@ -126,7 +205,7 @@ router.beforeEach((to, from, next) => {
   let userRole = '';
   if (token) {
     const decodedToken = parseJwt(token);
-    
+
     userRole = decodedToken?.role || '';
   }
 
@@ -138,11 +217,11 @@ router.beforeEach((to, from, next) => {
     next({ name: 'dashboard' })
   } else if (to.meta.roles && !to.meta.roles.includes(userRole)) {
     next({ name: 'accessDenied' })
-  }else {
+  } else {
     // Allow navigation
     next()
   }
-})  
+})
 router.afterEach(() => {
   setTimeout(() => {
     const resetter = document.getElementById('focus-resetter')

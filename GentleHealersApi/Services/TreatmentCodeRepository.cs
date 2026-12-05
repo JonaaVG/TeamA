@@ -50,30 +50,34 @@ public sealed class TreatmentCodeRepository(ISqlConnectionFactory connectionFact
             await deactivate.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        // The location migration stores locations on specialties. Existing databases may still use the earlier schema.
-        await using var specialtySchema = new SqlCommand(
-            "SELECT COL_LENGTH(N'dbo.Specialty', N'LocationId');", connection, transaction);
-        var hasSpecialtyLocation = await specialtySchema.ExecuteScalarAsync(cancellationToken) is not (null or DBNull);
-        var insertSpecialty = hasSpecialtyLocation
-            ? "INSERT INTO dbo.Specialty (Name, LocationId) VALUES (@Specialty, 1);"
-            : "INSERT INTO dbo.Specialty (Name) VALUES (@Specialty);";
+        await using var locationCommand = new SqlCommand(
+    "SELECT TOP (1) LocationId FROM dbo.Location ORDER BY LocationId;",
+    connection,
+    transaction);
+        var defaultLocationObj = await locationCommand.ExecuteScalarAsync(cancellationToken);
+        if (defaultLocationObj is null or DBNull)
+        {
+            throw new InvalidOperationException("No location found in dbo.Location to assign to new specialties.");
+        }
+        var defaultLocationId = Convert.ToInt32(defaultLocationObj);
 
         foreach (var row in rows)
         {
-            await using var insert = new SqlCommand($"""
-                DECLARE @SpecialtyId int;
-                SELECT @SpecialtyId = SpecialtyId FROM dbo.Specialty WHERE Name = @Specialty;
-                IF @SpecialtyId IS NULL
-                BEGIN
-                    {insertSpecialty}
-                    SET @SpecialtyId = CONVERT(int, SCOPE_IDENTITY());
-                END;
+            await using var insert = new SqlCommand("""
+        DECLARE @SpecialtyId int;
+        SELECT @SpecialtyId = SpecialtyId FROM dbo.Specialty WHERE Name = @Specialty;
+        IF @SpecialtyId IS NULL
+        BEGIN
+            INSERT INTO dbo.Specialty (Name, LocationId) VALUES (@Specialty, @LocationId);
+            SET @SpecialtyId = CONVERT(int, SCOPE_IDENTITY());
+        END;
 
-                INSERT INTO dbo.TreatmentCode
-                    (CareCode, Description, PreparationNote, SpecialtyId, DurationQuarters, Cost, IsActive, ImportBatchId)
-                VALUES (@CareCode, @Description, @PreparationNote, @SpecialtyId, @DurationQuarters, @Cost, 1, @BatchId);
-                """, connection, transaction);
+        INSERT INTO dbo.TreatmentCode
+            (CareCode, Description, PreparationNote, SpecialtyId, DurationQuarters, Cost, IsActive, ImportBatchId)
+        VALUES (@CareCode, @Description, @PreparationNote, @SpecialtyId, @DurationQuarters, @Cost, 1, @BatchId);
+        """, connection, transaction);
             insert.Parameters.Add("@Specialty", SqlDbType.NVarChar, 100).Value = row.Specialty;
+            insert.Parameters.Add("@LocationId", SqlDbType.Int).Value = defaultLocationId;
             insert.Parameters.Add("@CareCode", SqlDbType.NVarChar, 30).Value = row.CareCode;
             insert.Parameters.Add("@Description", SqlDbType.NVarChar, 255).Value = row.Description;
             insert.Parameters.Add("@PreparationNote", SqlDbType.NVarChar, 500).Value = (object?)row.PreparationNote ?? DBNull.Value;
