@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GentleHealersApi\GentleHealersApi.csproj" />
+    <None Include="..\GentleHealersApi\Data\Migrations\RestrictPatientAccessToPractice.sql" Link="TestData\Sql\RestrictPatientAccessToPractice.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The shared test branch may already provide the same Selenium dependency. -->
