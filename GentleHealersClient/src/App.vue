@@ -38,7 +38,6 @@
           </div>
         </details>
 
-        <!-- Temporarily hidden: this duplicates the patient referral link in the expandable menu.
         <RouterLink
           v-if="userRole === 'Patient'"
           class="nav-menu-link"
@@ -47,16 +46,6 @@
         >
           Mijn gegevens
         </RouterLink>
-
-        <RouterLink
-          v-if="userRole === 'Patient'"
-          class="nav-menu-link"
-          :to="{ name: 'patient-referral-booking' }"
-          @click="close"
-        >
-          {{ referralBookingText.title }}
-        </RouterLink>
-        -->
 
         <RouterLink
           v-if="userRole === 'Specialist'"
@@ -100,7 +89,6 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopNavigation from '@/components/TopNavigation.vue'
-import referralBookingText from '@/features/referralBooking/nl.json'
 import specialistAppointmentsText from '@/features/specialistAppointments/nl.json'
 import patientPracticeImportText from '@/features/patientPracticeImport/nl.json'
 import { canImportTreatmentCodes } from '@/features/treatmentCodes/access'

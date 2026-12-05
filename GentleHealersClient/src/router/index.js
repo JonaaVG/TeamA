@@ -90,8 +90,7 @@ const routes = [
   {
     path: '/patient/doorverwijzing',
     name: 'patient-referral-booking',
-    component: () => import('../views/Patient/PatientReferralBookingPage.vue'),
-    meta: { auth: true, roles: ['Patient'] },
+    redirect: { name: 'referral-overview' },
   },
   {
     // Patient picks a specialist and a time slot for a referral treatment

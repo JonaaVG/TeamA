@@ -16,7 +16,8 @@ public abstract class ReferralTreatmentBrowserTest
 {
     protected sealed record TreatmentCode(int Id, string Code, int StandardMinutes);
     protected sealed record TreatmentDraft(string Code, int DurationMinutes, string Note);
-    protected sealed record SavedTreatment(int ReferralId, int Id, string Code, int DurationMinutes, string? Note);
+    protected sealed record SavedTreatment(int ReferralId, int Id, string Code, int DurationMinutes, string? Note,
+        string Description);
     protected sealed record PatientFixture(int Id, TestUserAccount Account);
 
     private static readonly By TreatmentSelector = By.Id("treatment-code");
@@ -229,24 +230,35 @@ public abstract class ReferralTreatmentBrowserTest
 
         SignIn(Patient.Account);
         OpenPortalMenuLink("/patient/doorverwijzingen");
-        var treatmentRow = Wait.Until(driver => driver.FindElements(ReferralTreatmentItem(bookedTreatment.Code))
+        var bookedTreatmentRow = ReferralTreatmentItem(bookedTreatment.Description);
+        var otherTreatmentRow = ReferralTreatmentItem(otherTreatment.Description);
+        var treatmentRow = Wait.Until(driver => driver.FindElements(bookedTreatmentRow)
             .FirstOrDefault(row => row.Displayed));
-        Assert.IsTrue(Browser.FindElements(ReferralTreatmentItem(otherTreatment.Code)).Any(row => row.Displayed),
+        Assert.IsTrue(Browser.FindElements(otherTreatmentRow).Any(row => row.Displayed),
             "The patient must be able to choose between the two referral treatments.");
-        treatmentRow.FindElement(By.XPath(".//button[normalize-space()='Afspraak inplannen']")).Click();
+        treatmentRow.FindElement(By.CssSelector("button[aria-label^='Inplannen,']")).Click();
 
-        var slot = Wait.Until(driver => driver.FindElements(By.CssSelector("input[type='radio'][name='appointment-slot']"))
-            .FirstOrDefault(input => input.Displayed && input.Enabled));
-        slot.Click();
-        Browser.FindElement(By.XPath("//button[normalize-space()='Afspraak bevestigen']")).Click();
-        Wait.Until(driver => driver.FindElements(By.CssSelector("main [role='status']")).Any(element =>
-            element.Displayed && element.Text.Contains("Je afspraak is ingepland.", StringComparison.Ordinal)));
+        var schedule = new PatientAppointmentSchedulePage(Browser);
+        schedule.WaitForSpecialists();
+        schedule.SelectSpecialist(specialistId.ToString(CultureInfo.InvariantCulture));
+        var slots = schedule.WaitForSlots();
+        if (slots.Count == 0)
+        {
+            schedule.AdvanceToNextWeek();
+            slots = schedule.WaitForSlots();
+        }
+        Assert.IsNotEmpty(slots, "The test specialist needs an available appointment slot.");
+        var slot = slots[0];
+        schedule.SelectSlot(slot.Date, slot.StartTime);
+        schedule.SubmitBookingAndAcceptPrivacy();
+        Wait.Until(driver => driver.FindElements(By.CssSelector("[role='status']")).Any(element =>
+            element.Displayed && element.Text.Contains("De afspraak is ingepland", StringComparison.Ordinal)));
 
         Assert.AreEqual(1, CountActiveAppointments(bookedTreatment.Id),
             "The patient must get exactly one appointment for the selected treatment.");
         Assert.AreEqual(0, CountActiveAppointments(otherTreatment.Id), "The other treatment must remain unbooked.");
-        Wait.Until(driver => driver.FindElements(ReferralTreatmentItem(bookedTreatment.Code)).Count == 0 &&
-            driver.FindElements(ReferralTreatmentItem(otherTreatment.Code)).Any(row => row.Displayed));
+        Wait.Until(driver => driver.FindElements(bookedTreatmentRow).Count == 0 &&
+            driver.FindElements(otherTreatmentRow).Any(row => row.Displayed));
     }
 
     protected void CheckSpecialistNote(SavedTreatment treatment, string? note)
@@ -257,11 +269,14 @@ public abstract class ReferralTreatmentBrowserTest
         var startTime = DateTime.Today.AddDays(1).AddHours(10);
         Execute("""
             INSERT INTO dbo.Appointment
-                (ReferralTreatmentId, PatientId, SpecialistId, StartTime, DurationQuarters, CreatedByUserId)
-            VALUES (@Treatment, @Patient, @Specialist, @Start, @Duration, @Creator);
+                (ReferralTreatmentId, PatientId, SpecialistId, SpecialtyId, StartTime, DurationQuarters, CreatedByUserId)
+            SELECT t.ReferralTreatmentId, @Patient, @Specialist, c.SpecialtyId, @Start, t.DurationQuarters, @Creator
+            FROM dbo.ReferralTreatment AS t
+            JOIN dbo.TreatmentCode AS c ON c.TreatmentCodeId = t.TreatmentCodeId
+            WHERE t.ReferralTreatmentId = @Treatment;
             """,
             ("@Treatment", treatment.Id), ("@Patient", Patient.Id), ("@Specialist", specialistId),
-            ("@Start", startTime), ("@Duration", treatment.DurationMinutes / 15), ("@Creator", _practitioner.UserId));
+            ("@Start", startTime), ("@Creator", _practitioner.UserId));
         SignIn(specialist);
         OpenPortalMenuLink("/specialist/afspraken");
 
@@ -289,13 +304,18 @@ public abstract class ReferralTreatmentBrowserTest
     private void OpenPortalMenuLink(string path)
     {
         Browser.FindElement(By.CssSelector("button[aria-controls='navigation-drawer']")).Click();
-        var link = Wait.Until(driver => driver.FindElements(By.CssSelector($"#navigation-drawer a[href='{path}']"))
+        var selector = By.CssSelector($"#navigation-drawer a[href='{path}']");
+        var menuLink = Wait.Until(driver => driver.FindElements(selector).FirstOrDefault());
+        if (!menuLink.Displayed)
+            menuLink.FindElements(By.XPath("./ancestor::details[1]/summary")).FirstOrDefault()?.Click();
+
+        var link = Wait.Until(driver => driver.FindElements(selector)
             .FirstOrDefault(element => element.Displayed));
         link.Click();
     }
 
-    private static By ReferralTreatmentItem(string code) =>
-        By.XPath($"//main//li[.//span[normalize-space()='{code}']]");
+    private static By ReferralTreatmentItem(string description) =>
+        By.XPath($"//tbody/tr[td[normalize-space()='{description}']]");
 
     private int AddSpecialist(TestUserAccount specialist) => (int)Scalar(
         "INSERT INTO dbo.Specialist (UserId) OUTPUT INSERTED.SpecialistId VALUES (@UserId);",
@@ -327,7 +347,7 @@ public abstract class ReferralTreatmentBrowserTest
     {
         using var connection = OpenConnection();
         using var command = CreateCommand(connection, """
-            SELECT r.ReferralId, t.ReferralTreatmentId, c.CareCode, 15 * t.DurationQuarters, t.Note
+            SELECT r.ReferralId, t.ReferralTreatmentId, c.CareCode, 15 * t.DurationQuarters, t.Note, c.Description
             FROM dbo.Referral r
             JOIN dbo.ReferralTreatment t ON t.ReferralId = r.ReferralId
             JOIN dbo.TreatmentCode c ON c.TreatmentCodeId = t.TreatmentCodeId
@@ -339,7 +359,7 @@ public abstract class ReferralTreatmentBrowserTest
         while (results.Read())
         {
             saved.Add(new SavedTreatment(results.GetInt32(0), results.GetInt32(1), results.GetString(2),
-                results.GetInt32(3), results.IsDBNull(4) ? null : results.GetString(4)));
+                results.GetInt32(3), results.IsDBNull(4) ? null : results.GetString(4), results.GetString(5)));
         }
         return saved;
     }
