@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
@@ -15,6 +17,10 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
     private const string ProfilePath = "/patient/profiel";
     private const string TestPassword = "ProfileTest!2026";
     private static readonly By SaveButton = By.CssSelector(".profile-form button[type='submit']");
+    // Reserve a separate synthetic BSN range for profile fixtures so practice imports cannot consume it.
+    private static readonly string FixtureBsns = JsonSerializer.Serialize(Enumerable.Range(999_992_000, 1_000)
+        .Select(bsn => bsn.ToString(CultureInfo.InvariantCulture))
+        .Where(PassesElfproef));
 
     // Checks that changes to the address, phone number and email persist after reopening the patient profile.
     [TestMethod]
@@ -205,8 +211,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
 
             DECLARE @bsn char(9);
             SELECT TOP (1) @bsn=options.Bsn
-            FROM (VALUES ('999990007'), ('999990019'), ('999990020'), ('999990032'), ('999990044'),
-                         ('999990056'), ('999990068'), ('999990081'), ('999990093'), ('999990111')) options(Bsn)
+            FROM OPENJSON(@bsnCandidates) WITH (Bsn char(9) '$') options
             WHERE NOT EXISTS (
                 SELECT 1 FROM dbo.Patient existing WITH (UPDLOCK, HOLDLOCK) WHERE existing.Bsn=options.Bsn
             )
@@ -224,6 +229,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
         command.Parameters.AddWithValue("@practiceName", $"Profieltest {suffix}");
         command.Parameters.AddWithValue("@gpEmail", $"profile-gp-{suffix}@example.invalid");
         command.Parameters.AddWithValue("@bsnLookupEmail", $"profile-bsn-lookup-{suffix}@example.invalid");
+        command.Parameters.AddWithValue("@bsnCandidates", FixtureBsns);
         command.Parameters.AddWithValue("@email", email);
         command.Parameters.AddWithValue("@hash", BCrypt.Net.BCrypt.HashPassword(TestPassword));
         command.Parameters.AddWithValue("@hasInsurer", hasInsurer);

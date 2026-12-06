@@ -91,5 +91,8 @@ public abstract class StorySeleniumTestBase
         }
     }
 
+    protected static bool PassesElfproef(string bsn) =>
+        bsn.Take(8).Select((digit, index) => (digit - '0') * (9 - index)).Sum() % 11 == bsn[8] - '0';
+
     protected static string RandomSuffix() => Guid.NewGuid().ToString("N")[..8];
 }

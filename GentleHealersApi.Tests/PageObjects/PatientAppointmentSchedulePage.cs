@@ -1,4 +1,5 @@
 using System.Globalization;
+using GentleHealersApi.Tests.TestData;
 using OpenQA.Selenium;
 
 namespace GentleHealersApi.Tests.PageObjects;
@@ -217,6 +218,18 @@ public sealed class PatientAppointmentSchedulePage : BasePage
         CreateWait().Until(driver => driver.FindElements(WeekLabel).Any(element =>
             element.Displayed && element.Text != previousLabel));
         WaitForScheduleSettled();
+    }
+
+    public void AdvanceFromCurrentWeekTo(DateOnly date)
+    {
+        var browserDate = ((IJavaScriptExecutor)Driver).ExecuteScript(
+            "return new Date().toLocaleDateString('sv-SE');") as string
+            ?? throw new InvalidOperationException("De browserdatum kon niet worden uitgelezen.");
+        var currentMonday = AppointmentSchedulingTestDates.MondayOf(
+            DateOnly.ParseExact(browserDate, "yyyy-MM-dd", CultureInfo.InvariantCulture));
+        var targetMonday = AppointmentSchedulingTestDates.MondayOf(date);
+        for (var monday = currentMonday; monday < targetMonday; monday = monday.AddDays(7))
+            AdvanceToNextWeek();
     }
 
     private void WaitForScheduleSettled()

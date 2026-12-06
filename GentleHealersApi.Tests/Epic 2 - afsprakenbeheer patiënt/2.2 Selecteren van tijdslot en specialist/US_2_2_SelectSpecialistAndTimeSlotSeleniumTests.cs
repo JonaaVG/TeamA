@@ -15,6 +15,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
 {
     private AppointmentSchedulingScenarioFactory _scenarioFactory = null!;
     private PatientAppointmentSchedulePage _schedulePage = null!;
+    private DateOnly _bookableMonday;
 
     [TestInitialize]
     public void InitializeSchedulingScenarioFactory()
@@ -41,6 +42,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
 
         _scenarioFactory = new AppointmentSchedulingScenarioFactory(connection.ConnectionString);
         _schedulePage = new PatientAppointmentSchedulePage(_driver);
+        _bookableMonday = AppointmentSchedulingTestDates.NextBookableMonday();
     }
 
     [TestMethod]
@@ -79,10 +81,11 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
         };
         var scenario = _scenarioFactory.Create(openingHours: hours);
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
 
         var slots = _schedulePage.WaitForSlots();
         var dates = _schedulePage.ReadOpenDays();
+        Assert.IsNotEmpty(slots, "Binnen de opgegeven openingstijden horen boekbare tijdsloten te staan.");
         Assert.IsNotEmpty(dates);
         Assert.IsTrue(dates.All(date => date.DayOfWeek is DayOfWeek.Monday or DayOfWeek.Wednesday),
             "Dagen waarop de locatie gesloten is horen geen kolom met beschikbare tijden te krijgen.");
@@ -108,9 +111,9 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
         };
         var scenario = _scenarioFactory.Create(openingHours: hours, standardDurationQuarters: 2);
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
 
-        var slots = _schedulePage.WaitForSlots().Where(slot => slot.Date.DayOfWeek == DayOfWeek.Monday)
+        var slots = _schedulePage.WaitForSlots().Where(slot => slot.Date == _bookableMonday)
             .OrderBy(slot => slot.StartTime).ToArray();
         Assert.AreEqual(7, slots.Length,
             "Bij opening van 09:00 tot 11:00 en een afspraakduur van 30 minuten passen zeven starts.");
@@ -138,13 +141,13 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             standardDurationQuarters: 2,
             referralDurationQuarters: 4);
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
 
         var summary = _schedulePage.ReadDurationSummary();
         Assert.IsTrue(summary.Contains("60 minuten", StringComparison.Ordinal),
             "De samenvatting hoort de afwijkende duur van de verwijzing te tonen.");
 
-        var slots = _schedulePage.WaitForSlots().Where(slot => slot.Date.DayOfWeek == DayOfWeek.Monday)
+        var slots = _schedulePage.WaitForSlots().Where(slot => slot.Date == _bookableMonday)
             .OrderBy(slot => slot.StartTime).ToArray();
         CollectionAssert.AreEqual(
             new[] { new TimeOnly(9, 0), new TimeOnly(9, 15), new TimeOnly(9, 30), new TimeOnly(9, 45) },
@@ -163,16 +166,15 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             [1] = (TimeSpan.FromHours(9), TimeSpan.FromHours(10.5)),
         };
         var scenario = _scenarioFactory.Create(openingHours: hours);
-        var nextMonday = NextMonday();
         _scenarioFactory.AddSpecialistUnavailability(
             scenario.Specialists[1].SpecialistId,
-            nextMonday.AddHours(9),
-            nextMonday.AddHours(9).AddMinutes(30));
+            _bookableMonday.ToDateTime(new TimeOnly(9, 0)),
+            _bookableMonday.ToDateTime(new TimeOnly(9, 30)));
 
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
         var firstSlots = _schedulePage.WaitForSlots()
-            .Where(slot => slot.Date.DayOfWeek == DayOfWeek.Monday)
+            .Where(slot => slot.Date == _bookableMonday)
             .Select(slot => slot.StartTime).ToArray();
         Assert.IsTrue(firstSlots.Contains(new TimeOnly(9, 0)));
 
@@ -182,7 +184,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             _schedulePage.SelectedSpecialistId(),
             "De tweede specialist moet daadwerkelijk in de keuzelijst geselecteerd zijn.");
         var secondSlots = _schedulePage.WaitForSlots()
-            .Where(slot => slot.Date.DayOfWeek == DayOfWeek.Monday)
+            .Where(slot => slot.Date == _bookableMonday)
             .Select(slot => slot.StartTime).ToArray();
 
         Assert.IsTrue(_schedulePage.ReadAvailabilityHeading().Contains(
@@ -222,7 +224,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             standardDurationQuarters: 2,
             referralDurationQuarters: 3);
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
 
         var slots = _schedulePage.WaitForSlots();
         Assert.IsEmpty(slots, "Een afspraak van 45 minuten past niet in een openingstijd van 30 minuten.");
@@ -238,7 +240,7 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
     {
         var scenario = _scenarioFactory.Create(closeWholeWeek: true);
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
 
         Assert.IsEmpty(_schedulePage.ReadSlots());
         Assert.AreEqual("De locatie is deze week gesloten.", _schedulePage.WaitForClosedWeekMessage());
@@ -255,13 +257,13 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             [1] = (TimeSpan.FromHours(9), TimeSpan.FromHours(12)),
         };
         var scenario = _scenarioFactory.Create(openingHours: hours, standardDurationQuarters: 3);
-        var monday = NextMonday();
-        _scenarioFactory.AddExistingAppointment(scenario, scenario.Specialists[0], monday.AddHours(10), 4);
+        _scenarioFactory.AddExistingAppointment(
+            scenario, scenario.Specialists[0], _bookableMonday.ToDateTime(new TimeOnly(10, 0)), 4);
 
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
         var mondaySlots = _schedulePage.WaitForSlots()
-            .Where(slot => slot.Date == DateOnly.FromDateTime(monday))
+            .Where(slot => slot.Date == _bookableMonday)
             .Select(slot => slot.StartTime).ToArray();
 
         Assert.IsTrue(mondaySlots.Contains(new TimeOnly(9, 15)),
@@ -284,16 +286,15 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             [1] = (TimeSpan.FromHours(9), TimeSpan.FromHours(12)),
         };
         var scenario = _scenarioFactory.Create(openingHours: hours, standardDurationQuarters: 3);
-        var monday = NextMonday();
         _scenarioFactory.AddSpecialistUnavailability(
             scenario.Specialists[0].SpecialistId,
-            monday.AddHours(10).AddMinutes(15),
-            monday.AddHours(11));
+            _bookableMonday.ToDateTime(new TimeOnly(10, 15)),
+            _bookableMonday.ToDateTime(new TimeOnly(11, 0)));
 
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
         var mondaySlots = _schedulePage.WaitForSlots()
-            .Where(slot => slot.Date == DateOnly.FromDateTime(monday))
+            .Where(slot => slot.Date == _bookableMonday)
             .Select(slot => slot.StartTime).ToArray();
 
         Assert.IsTrue(mondaySlots.Contains(new TimeOnly(9, 30)),
@@ -316,23 +317,22 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             [3] = (TimeSpan.FromHours(13), TimeSpan.FromHours(17)),
         };
         var scenario = _scenarioFactory.Create(openingHours: hours, standardDurationQuarters: 3);
-        var monday = NextMonday();
-        var wednesday = monday.AddDays(2);
+        var wednesday = _bookableMonday.AddDays(2);
         _scenarioFactory.AddSpecialistUnavailability(
             scenario.Specialists[0].SpecialistId,
-            monday.AddHours(9),
-            monday.AddHours(12));
+            _bookableMonday.ToDateTime(new TimeOnly(9, 0)),
+            _bookableMonday.ToDateTime(new TimeOnly(12, 0)));
 
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
         var slots = _schedulePage.WaitForSlots();
 
-        Assert.IsFalse(slots.Any(slot => slot.Date == DateOnly.FromDateTime(monday)),
+        Assert.IsFalse(slots.Any(slot => slot.Date == _bookableMonday),
             "Op de volledig geblokkeerde maandag mogen geen tijdsloten staan.");
         Assert.IsTrue(_schedulePage.ReadNoTimesMessages().Any(message =>
                 message.Contains("Geen tijden beschikbaar", StringComparison.Ordinal)),
             "Voor de volledig geblokkeerde open dag hoort de melding ‘Geen tijden beschikbaar’ te staan.");
-        Assert.IsTrue(slots.Any(slot => slot.Date == DateOnly.FromDateTime(wednesday)),
+        Assert.IsTrue(slots.Any(slot => slot.Date == wednesday),
             "De afwezigheid op maandag mag de beschikbare slots op woensdag niet blokkeren.");
 
         _schedulePage.ClickPlanWithoutSelectingSlot();
@@ -349,14 +349,14 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             [1] = (TimeSpan.FromHours(9), TimeSpan.FromHours(12)),
         };
         var scenario = _scenarioFactory.Create(openingHours: hours, standardDurationQuarters: 3);
-        var monday = NextMonday();
         _scenarioFactory.AddExistingAppointment(
-            scenario, scenario.Specialists[0], monday.AddHours(10), durationQuarters: 4, cancelled: true);
+            scenario, scenario.Specialists[0], _bookableMonday.ToDateTime(new TimeOnly(10, 0)),
+            durationQuarters: 4, cancelled: true);
 
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
         var mondaySlots = _schedulePage.WaitForSlots()
-            .Where(slot => slot.Date == DateOnly.FromDateTime(monday))
+            .Where(slot => slot.Date == _bookableMonday)
             .Select(slot => slot.StartTime).ToArray();
 
         Assert.IsTrue(mondaySlots.Contains(new TimeOnly(10, 0)),
@@ -374,21 +374,20 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             [1] = (TimeSpan.FromHours(9), TimeSpan.FromHours(12)),
         };
         var scenario = _scenarioFactory.Create(openingHours: hours, standardDurationQuarters: 3);
-        var monday = NextMonday();
 
         OpenSchedulingPage(scenario);
-        _schedulePage.AdvanceToNextWeek();
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
         var existingSlots = _schedulePage.WaitForSlots()
-            .Where(slot => slot.Date == DateOnly.FromDateTime(monday))
+            .Where(slot => slot.Date == _bookableMonday)
             .Select(slot => slot.StartTime).ToArray();
         Assert.IsTrue(existingSlots.Contains(new TimeOnly(10, 0)),
             "10:00 moet eerst als beschikbaar zijn geladen.");
 
-        _schedulePage.SelectSlot(DateOnly.FromDateTime(monday), new TimeOnly(10, 0));
+        _schedulePage.SelectSlot(_bookableMonday, new TimeOnly(10, 0));
         _scenarioFactory.AddSpecialistUnavailability(
             scenario.Specialists[0].SpecialistId,
-            monday.AddHours(9).AddMinutes(45),
-            monday.AddHours(11));
+            _bookableMonday.ToDateTime(new TimeOnly(9, 45)),
+            _bookableMonday.ToDateTime(new TimeOnly(11, 0)));
 
         _schedulePage.SubmitBookingAndAcceptPrivacy();
         var error = _schedulePage.WaitForSubmitError("Het gekozen tijdslot is niet meer beschikbaar");
@@ -450,13 +449,5 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
             Assert.IsTrue(alerts.Any(message => message.Contains(expectedScheduleError, StringComparison.Ordinal)),
                 $"De planningpagina hoort de verwachte melding te tonen: {expectedScheduleError}");
         }
-    }
-
-    private static DateTime NextMonday()
-    {
-        var today = DateTime.Today;
-        int daysUntilMonday = ((int)DayOfWeek.Monday - (int)today.DayOfWeek + 7) % 7;
-        if (daysUntilMonday == 0) daysUntilMonday = 7;
-        return today.Date.AddDays(daysUntilMonday);
     }
 }

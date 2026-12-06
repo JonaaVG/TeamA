@@ -251,13 +251,17 @@ public abstract class ReferralTreatmentBrowserTest
         var slot = slots[0];
         schedule.SelectSlot(slot.Date, slot.StartTime);
         schedule.SubmitBookingAndAcceptPrivacy();
-        Wait.Until(driver => driver.FindElements(By.CssSelector("[role='status']")).Any(element =>
+
+        var bookingWait = Wait;
+        // The confirmation and referral rows can be replaced while the booking result is rendered.
+        bookingWait.IgnoreExceptionTypes(typeof(StaleElementReferenceException));
+        bookingWait.Until(driver => driver.FindElements(By.CssSelector("[role='status']")).Any(element =>
             element.Displayed && element.Text.Contains("De afspraak is ingepland", StringComparison.Ordinal)));
 
         Assert.AreEqual(1, CountActiveAppointments(bookedTreatment.Id),
             "The patient must get exactly one appointment for the selected treatment.");
         Assert.AreEqual(0, CountActiveAppointments(otherTreatment.Id), "The other treatment must remain unbooked.");
-        Wait.Until(driver => driver.FindElements(bookedTreatmentRow).Count == 0 &&
+        bookingWait.Until(driver => driver.FindElements(bookedTreatmentRow).Count == 0 &&
             driver.FindElements(otherTreatmentRow).Any(row => row.Displayed));
     }
 

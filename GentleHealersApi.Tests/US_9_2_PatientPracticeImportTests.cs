@@ -22,7 +22,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
     private static readonly string[] PatientFields =
     [
         "Voornaam", "Achternaam", "Geboortedatum", "BSN", "E-mailadres",
-        "Telefoonnummer", "Adres", "Postcode", "Woonplaats", "Zorgverzekeraar", "Polisnummer"
+        "Telefoonnummer", "Adres", "Postcode", "Woonplaats"
     ];
 
     private int _administratorId;
@@ -76,16 +76,18 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         foreach (var field in PatientFields)
         {
             var file = CreateFile(2);
-            var secondBsn = file.Patients[1]["BSN"];
+            var patients = file.Patients.Select(patient =>
+                (Bsn: patient["BSN"], Email: patient["E-mailadres"])).ToArray();
             file.Patients[1][field] = string.Empty;
 
             var outcome = Import(file);
-            if (!outcome.Errors.Any(error =>
+            if (outcome.Success || !outcome.Errors.Any(error =>
                 error.StartsWith($"Rij 3 · {field}:", StringComparison.OrdinalIgnoreCase)))
             {
                 failures.Add($"{field}: no field-specific validation message for the second patient.");
             }
-            if (CountPatientsWithBsn(secondBsn) != 0 || CountPractices(file.Practice["Praktijk e-mailadres"]) != 0)
+            if (CountPractices(file.Practice["Praktijk e-mailadres"]) != 0 ||
+                patients.Any(patient => CountPatientsWithBsn(patient.Bsn) != 0 || CountAccounts(patient.Email) != 0))
                 failures.Add($"{field}: records were created despite the missing patient field.");
         }
         Assert.IsEmpty(failures, string.Join(Environment.NewLine, failures));
@@ -135,7 +137,7 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         Assert.AreEqual(0, CountPractices(file.Practice["Praktijk e-mailadres"]));
     }
 
-    // Import both patients with their practice and insurance details, then send distinct activation links.
+    // Import both patients without insurance details, link them to their practice and send distinct activation links.
     [TestMethod]
     public void TC_9_2_3_01_CreateLinkedAccountsAndSendInvitations()
     {
@@ -156,13 +158,12 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
                 JOIN dbo.Role AS role ON role.RoleId = account.RoleId
                 JOIN dbo.Patient AS patient ON patient.UserId = account.UserId
                 JOIN dbo.GeneralPractitionerPractice AS practice ON practice.PracticeId = patient.PracticeId
-                JOIN dbo.HealthInsurer AS insurer ON insurer.HealthInsurerId = patient.HealthInsurerId
                 WHERE account.Email = @Email AND account.Status = N'Invited' AND role.Name = N'Patient'
                     AND practice.Email = @PracticeEmail AND patient.Bsn = @Bsn
-                    AND insurer.Name = @Insurer AND patient.PolicyNumber = @PolicyNumber;
+                    AND patient.HealthInsurerId IS NULL AND patient.PolicyNumber IS NULL;
                 """, ("@Email", patient["E-mailadres"]), ("@PracticeEmail", file.Practice["Praktijk e-mailadres"]),
-                ("@Bsn", patient["BSN"]), ("@Insurer", patient["Zorgverzekeraar"]), ("@PolicyNumber", patient["Polisnummer"]));
-            Assert.AreEqual(1, linkedCount, "Each imported patient must have the imported practice, insurer and policy number.");
+                ("@Bsn", patient["BSN"]));
+            Assert.AreEqual(1, linkedCount, "Each invited patient must be linked to the imported practice without insurance details.");
         }
 
         Assert.AreEqual("2", Browser.FindElement(By.CssSelector("#result-counts div:nth-of-type(2) dd")).Text);
@@ -190,7 +191,8 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
         while (reader.Read())
             assignedBsns.Add(reader.GetString(0));
 
-        var bsns = Enumerable.Range(999990000, 10_000)
+        // Keep practice import numbers separate from the patient profile fixtures.
+        var bsns = Enumerable.Range(999_991_000, 1_000)
             .Select(value => value.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .Where(bsn => PassesElfproef(bsn) && !assignedBsns.Contains(bsn))
             .Take(numberOfPatients).ToArray();
@@ -209,16 +211,11 @@ public sealed class US_9_2_PatientPracticeImportTests : StorySeleniumTestBase
                 ["Telefoonnummer"] = "0612345678",
                 ["Adres"] = "Teststraat 12",
                 ["Postcode"] = "1234AB",
-                ["Woonplaats"] = "Breda",
-                ["Zorgverzekeraar"] = "Testverzekeraar A",
-                ["Polisnummer"] = $"TEST-{index}-{id}"
+                ["Woonplaats"] = "Breda"
             });
         }
         return new ImportFile(practice, patients);
     }
-
-    private static bool PassesElfproef(string bsn) =>
-        bsn.Take(8).Select((digit, index) => (digit - '0') * (9 - index)).Sum() % 11 == bsn[8] - '0';
 
     private ImportOutcome Import(ImportFile file)
     {
