@@ -16,6 +16,7 @@ public sealed class US_2_3_3_PrivacyAndRecordAccessSeleniumTests : TestBase
 {
     private AppointmentSchedulingScenarioFactory _factory = null!;
     private PatientAppointmentSchedulePage _schedule = null!;
+    private DateOnly _bookableMonday;
 
     [TestInitialize]
     public void InitializeFactory()
@@ -34,6 +35,7 @@ public sealed class US_2_3_3_PrivacyAndRecordAccessSeleniumTests : TestBase
 
         _factory = new AppointmentSchedulingScenarioFactory(connection.ConnectionString);
         _schedule = new PatientAppointmentSchedulePage(_driver);
+        _bookableMonday = AppointmentSchedulingTestDates.NextBookableMonday();
     }
 
     [TestMethod]
@@ -217,8 +219,8 @@ public sealed class US_2_3_3_PrivacyAndRecordAccessSeleniumTests : TestBase
 
     private DisplayedScheduleSlot ChooseMondaySlot()
     {
-        _schedule.AdvanceToNextWeek();
-        return _schedule.WaitForSlots().First(slot => slot.Date.DayOfWeek == DayOfWeek.Monday);
+        _schedule.AdvanceFromCurrentWeekTo(_bookableMonday);
+        return _schedule.WaitForSlots().First(slot => slot.Date == _bookableMonday);
     }
 
     private void AssertBookingSavedAndAccessGranted(

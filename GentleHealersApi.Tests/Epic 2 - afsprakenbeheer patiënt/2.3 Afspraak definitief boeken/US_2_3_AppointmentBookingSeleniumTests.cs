@@ -18,6 +18,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
 {
     private AppointmentSchedulingScenarioFactory _factory = null!;
     private PatientAppointmentSchedulePage _schedule = null!;
+    private DateOnly _bookableMonday;
 
     [TestInitialize]
     public void InitializeFactory()
@@ -36,6 +37,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
 
         _factory = new AppointmentSchedulingScenarioFactory(connection.ConnectionString);
         _schedule = new PatientAppointmentSchedulePage(_driver);
+        _bookableMonday = AppointmentSchedulingTestDates.NextBookableMonday();
     }
 
     [TestMethod]
@@ -57,7 +59,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
 
         var observerSchedule = new PatientAppointmentSchedulePage(_driver);
         OpenSchedulingPage(_driver, observer.Account, observer.ReferralTreatmentId, observerSchedule);
-        observerSchedule.AdvanceToNextWeek();
+        observerSchedule.AdvanceFromCurrentWeekTo(slot.Date);
         Assert.IsFalse(observerSchedule.WaitForSlots().Contains(slot),
             "Na bevestiging mag het tijdslot niet meer beschikbaar zijn voor een andere patiënt.");
 
@@ -105,9 +107,9 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         var scenario = CreateScenario();
         var observer = _factory.CreateAdditionalPatientReferral(scenario);
         OpenSchedulingPage(_driver, scenario.PatientAccount, scenario.ReferralTreatmentId, _schedule);
-        _schedule.AdvanceToNextWeek();
+        _schedule.AdvanceFromCurrentWeekTo(_bookableMonday);
 
-        var mondaySlots = _schedule.WaitForSlots().Where(item => item.Date.DayOfWeek == DayOfWeek.Monday)
+        var mondaySlots = _schedule.WaitForSlots().Where(item => item.Date == _bookableMonday)
             .OrderBy(item => item.StartTime).ToArray();
         Assert.IsNotEmpty(mondaySlots, "De test vereist beschikbare slots op maandag.");
         var firstChoice = mondaySlots[0];
@@ -131,7 +133,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
 
         var observerSchedule = new PatientAppointmentSchedulePage(_driver);
         OpenSchedulingPage(_driver, observer.Account, observer.ReferralTreatmentId, observerSchedule);
-        observerSchedule.AdvanceToNextWeek();
+        observerSchedule.AdvanceFromCurrentWeekTo(firstChoice.Date);
         var available = observerSchedule.WaitForSlots().Where(item => item.Date == firstChoice.Date)
             .Select(item => item.StartTime).ToArray();
         Assert.IsTrue(available.Contains(firstChoice.StartTime), "Het niet-bevestigde slot moet vrij blijven.");
@@ -145,8 +147,8 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
     {
         var scenario = CreateScenario();
         OpenSchedulingPage(_driver, scenario.PatientAccount, scenario.ReferralTreatmentId, _schedule);
-        _schedule.AdvanceToNextWeek();
-        var slot = _schedule.WaitForSlots().First(item => item.Date.DayOfWeek == DayOfWeek.Monday);
+        _schedule.AdvanceFromCurrentWeekTo(_bookableMonday);
+        var slot = _schedule.WaitForSlots().First(item => item.Date == _bookableMonday);
         _schedule.SelectSlot(slot.Date, slot.StartTime);
         _schedule.OpenPrivacyConfirmation();
         _schedule.CancelPrivacyConfirmation();
@@ -175,12 +177,12 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         try
         {
             OpenSchedulingPage(_driver, scenario.PatientAccount, scenario.ReferralTreatmentId, _schedule);
-            _schedule.AdvanceToNextWeek();
-            var slot = _schedule.WaitForSlots().First(item => item.Date.DayOfWeek == DayOfWeek.Monday);
+            _schedule.AdvanceFromCurrentWeekTo(_bookableMonday);
+            var slot = _schedule.WaitForSlots().First(item => item.Date == _bookableMonday);
             _schedule.SelectSlot(slot.Date, slot.StartTime);
 
             OpenSchedulingPage(secondDriver, secondPatient.Account, secondPatient.ReferralTreatmentId, secondSchedule);
-            secondSchedule.AdvanceToNextWeek();
+            secondSchedule.AdvanceFromCurrentWeekTo(slot.Date);
             Assert.IsTrue(secondSchedule.WaitForSlots().Contains(slot));
             secondSchedule.SelectSlot(slot.Date, slot.StartTime);
             secondSchedule.SubmitBookingAndAcceptPrivacy();
@@ -335,8 +337,8 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
         AppointmentSchedulingScenario scenario, PatientAppointmentSchedulePage schedule)
     {
         OpenSchedulingPage(_driver, scenario.PatientAccount, scenario.ReferralTreatmentId, schedule);
-        schedule.AdvanceToNextWeek();
-        var slot = schedule.WaitForSlots().First(item => item.Date.DayOfWeek == DayOfWeek.Monday);
+        schedule.AdvanceFromCurrentWeekTo(_bookableMonday);
+        var slot = schedule.WaitForSlots().First(item => item.Date == _bookableMonday);
         schedule.SelectSlot(slot.Date, slot.StartTime);
         return slot;
     }
