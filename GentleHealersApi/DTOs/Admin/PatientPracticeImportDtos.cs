@@ -9,7 +9,6 @@ public sealed record PatientPracticeImportValidationError(
 public sealed record PatientPracticeImportResult(
     int ImportedCount,
     int InvitationEmailsSent,
-    int InvitationEmailsFailed,
     string Message);
 
 public sealed record PatientPracticeImportError(string Message);
@@ -33,6 +32,4 @@ internal sealed record PatientPracticeImportPatient(
     string Phone,
     string Address,
     string PostalCode,
-    string City,
-    string Insurer,
-    string PolicyNumber);
+    string City);

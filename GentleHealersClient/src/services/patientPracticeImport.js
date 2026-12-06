@@ -15,7 +15,7 @@ export function validatePatientPracticeImportFile(file) {
 }
 
 export function readPatientPracticeImportResult(data) {
-  const counts = [data?.importedCount, data?.invitationEmailsSent, data?.invitationEmailsFailed]
+  const counts = [data?.importedCount, data?.invitationEmailsSent]
   if (!counts.every((count) => Number.isInteger(count) && count >= 0)) throw new Error(text.genericError)
   return data
 }

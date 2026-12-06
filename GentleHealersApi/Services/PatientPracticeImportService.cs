@@ -34,7 +34,6 @@ public sealed class PatientPracticeImportService(
         {
             var practiceId = await InsertPracticeAsync(data, connection, transaction, cancellationToken);
             createdPatients = new List<UserCreatedDto>(data.Patients.Count);
-            var insurerIds = await EnsureInsurerIdsAsync(data.Patients, connection, transaction, cancellationToken);
 
             foreach (var patient in data.Patients)
             {
@@ -51,7 +50,7 @@ public sealed class PatientPracticeImportService(
                 if (address is null) throw new PatientPracticeImportValidationException(errors);
 
                 await InsertPatientAsync(patient, address.Value, user.UserId, practiceId,
-                    insurerIds[patient.Insurer.Trim()], connection, transaction, cancellationToken);
+                    connection, transaction, cancellationToken);
                 createdPatients.Add(user);
             }
 
@@ -65,7 +64,6 @@ public sealed class PatientPracticeImportService(
         }
 
         var sent = 0;
-        var failed = 0;
         foreach (var patient in createdPatients)
         {
             try
@@ -76,15 +74,14 @@ public sealed class PatientPracticeImportService(
             }
             catch (Exception exception)
             {
-                failed++;
                 logger.LogError(exception, "Activation invitation could not be sent for imported patient {UserId}.", patient.UserId);
             }
         }
 
-        var message = failed == 0
+        var message = sent == createdPatients.Count
             ? "De praktijk en patiëntaccounts zijn aangemaakt. De uitnodigingen zijn verzonden."
-            : "De praktijk en patiëntaccounts zijn aangemaakt, maar niet alle uitnodigingen konden worden verzonden.";
-        return new PatientPracticeImportResult(createdPatients.Count, sent, failed, message);
+            : "De praktijk en patiëntaccounts zijn aangemaakt.";
+        return new PatientPracticeImportResult(createdPatients.Count, sent, message);
     }
 
     private async Task<PatientPracticeImportData> ReadFileAsync(IFormFile? file, CancellationToken cancellationToken)
@@ -137,8 +134,6 @@ public sealed class PatientPracticeImportService(
             if (ParseAddress(patient.Address, patient.RowNumber, "Adres", errors) is null && patient.Address.Length > 0) { }
             if (!PostalCodePattern.IsMatch(patient.PostalCode)) errors.Add(new(patient.RowNumber, "Postcode", "Vul een Nederlandse postcode in, bijvoorbeeld 1234AB."));
             ValidateRequired(patient.City, "Woonplaats", 100, patient.RowNumber, errors);
-            ValidateRequired(patient.Insurer, "Zorgverzekeraar", 150, patient.RowNumber, errors);
-            ValidateRequired(patient.PolicyNumber, "Polisnummer", 50, patient.RowNumber, errors);
         }
 
         foreach (var bsn in duplicateBsns)
@@ -233,43 +228,6 @@ public sealed class PatientPracticeImportService(
         return await command.ExecuteScalarAsync(cancellationToken) is not null;
     }
 
-    private static async Task<Dictionary<string, int>> EnsureInsurerIdsAsync(
-        IReadOnlyList<PatientPracticeImportPatient> patients,
-        SqlConnection connection,
-        SqlTransaction transaction,
-        CancellationToken cancellationToken)
-    {
-        var insurers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in patients
-                     .Select(patient => patient.Insurer.Trim())
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            await using var command = new SqlCommand("""
-                DECLARE @HealthInsurerId int;
-
-                SELECT @HealthInsurerId = HealthInsurerId
-                FROM dbo.HealthInsurer WITH (UPDLOCK, HOLDLOCK)
-                WHERE Name = @Name;
-
-                IF @HealthInsurerId IS NULL
-                BEGIN
-                    INSERT INTO dbo.HealthInsurer (Name) VALUES (@Name);
-                    SET @HealthInsurerId = CONVERT(int, SCOPE_IDENTITY());
-                END;
-
-                SELECT @HealthInsurerId;
-                """, connection, transaction);
-            command.Parameters.Add("@Name", SqlDbType.NVarChar, 150).Value = name;
-            var id = await command.ExecuteScalarAsync(cancellationToken);
-            if (id is null or DBNull)
-                throw new InvalidOperationException("De zorgverzekeraar kon niet worden verwerkt.");
-
-            insurers[name] = Convert.ToInt32(id);
-        }
-
-        return insurers;
-    }
-
     private static async Task<int> InsertPracticeAsync(PatientPracticeImportData data,
         SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken)
     {
@@ -292,14 +250,14 @@ public sealed class PatientPracticeImportService(
     }
 
     private static async Task InsertPatientAsync(PatientPracticeImportPatient patient,
-        (string Street, int HouseNumber, string? Addition) address, int userId, int practiceId, int insurerId,
+        (string Street, int HouseNumber, string? Addition) address, int userId, int practiceId,
         SqlConnection connection, SqlTransaction transaction, CancellationToken cancellationToken)
     {
         await using var command = new SqlCommand("""
             INSERT INTO dbo.Patient
-                (UserId, PracticeId, Bsn, DateOfBirth, Street, HouseNumber, HouseNumberAddition, PostalCode, City, Phone, HealthInsurerId, PolicyNumber)
+                (UserId, PracticeId, Bsn, DateOfBirth, Street, HouseNumber, HouseNumberAddition, PostalCode, City, Phone)
             VALUES
-                (@UserId, @PracticeId, @Bsn, @DateOfBirth, @Street, @HouseNumber, @Addition, @PostalCode, @City, @Phone, @InsurerId, @PolicyNumber);
+                (@UserId, @PracticeId, @Bsn, @DateOfBirth, @Street, @HouseNumber, @Addition, @PostalCode, @City, @Phone);
             """, connection, transaction);
         command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
         command.Parameters.Add("@PracticeId", SqlDbType.Int).Value = practiceId;
@@ -311,8 +269,6 @@ public sealed class PatientPracticeImportService(
         command.Parameters.Add("@PostalCode", SqlDbType.Char, 6).Value = patient.PostalCode;
         command.Parameters.Add("@City", SqlDbType.NVarChar, 100).Value = patient.City.Trim();
         command.Parameters.Add("@Phone", SqlDbType.NVarChar, 20).Value = patient.Phone.Trim();
-        command.Parameters.Add("@InsurerId", SqlDbType.Int).Value = insurerId;
-        command.Parameters.Add("@PolicyNumber", SqlDbType.NVarChar, 50).Value = patient.PolicyNumber.Trim();
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 }
