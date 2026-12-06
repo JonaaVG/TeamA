@@ -32,7 +32,7 @@ public sealed class UpdatePatientProfileDto
     [RegularExpression(@"^(?=(?:\D*\d){8,15}\D*$)[0-9+().\s/-]+$", ErrorMessage = "Vul een telefoonnummer in met 8 tot 15 cijfers.")]
     public string Phone { get; set; } = string.Empty;
 
-    [Range(1, int.MaxValue)]
+    [Required(ErrorMessage = "Kies een zorgverzekeraar uit de lijst."), Range(1, int.MaxValue)]
     public int? HealthInsurerId { get; set; }
 
     [Required, StringLength(50)]

@@ -1,3 +1,7 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Support.UI;
@@ -66,6 +70,57 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
         Assert.AreEqual(patient.NewInsurerId, Convert.ToInt32(command.ExecuteScalar()));
     }
 
+    // Checks that a patient without a health insurer must select one before saving a policy number.
+    [TestMethod]
+    public void TC_9_3_2_02_SavingRequiresAnInsurer()
+    {
+        var patient = OpenFixtureProfile(hasInsurer: false);
+        ChangeField("profile-policy-number", "12345002");
+        Browser.FindElement(SaveButton).Click();
+
+        var insurer = Field("profile-health-insurer");
+        Assert.AreEqual(true, ((IJavaScriptExecutor)Browser)
+            .ExecuteScript("return arguments[0].validity.valueMissing;", insurer));
+
+        Open(ProfilePath);
+        Assert.AreEqual("12345001", Value("profile-policy-number"));
+
+        Field("profile-health-insurer").FindElements(By.TagName("option"))
+            .Single(option => option.Text == patient.NewInsurerName).Click();
+        ChangeField("profile-policy-number", "12345002");
+        SaveAndReopen();
+
+        Assert.AreEqual("12345002", Value("profile-policy-number"));
+        Assert.AreEqual(patient.NewInsurerName, Field("profile-health-insurer").FindElements(By.TagName("option"))
+            .Single(option => option.Selected).Text);
+    }
+
+    // Checks that a direct request without a health insurer is rejected before profile data is changed.
+    [TestMethod]
+    public async Task TC_9_3_2_03_ApiRejectsMissingInsurer()
+    {
+        OpenFixtureProfile(hasInsurer: false);
+        var token = ((IJavaScriptExecutor)Browser).ExecuteScript("return localStorage.getItem('token');") as string;
+        Assert.IsNotNull(token);
+
+        using var client = new HttpClient { BaseAddress = new Uri(Browser.Url) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        const string apiPath = "/api/patient/profile";
+        var profile = await client.GetFromJsonAsync<JsonObject>(apiPath);
+        Assert.IsNotNull(profile);
+        profile.Remove("healthInsurerId");
+        profile["policyNumber"] = "12345002";
+
+        using var result = await client.PutAsJsonAsync(apiPath, profile);
+        Assert.AreEqual(HttpStatusCode.BadRequest, result.StatusCode);
+        var problem = await result.Content.ReadFromJsonAsync<JsonObject>();
+        Assert.AreEqual("Kies een zorgverzekeraar uit de lijst.",
+            problem?["errors"]?["HealthInsurerId"]?[0]?.GetValue<string>());
+
+        var after = await client.GetFromJsonAsync<JsonObject>(apiPath);
+        Assert.AreEqual("12345001", after?["policyNumber"]?.GetValue<string>());
+    }
+
     // Checks that the BSN and date of birth are read-only and stay the same when other profile changes are saved.
     [TestMethod]
     public void TC_9_3_3_01_BsnAndBirthDateRemainReadOnly()
@@ -112,7 +167,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
         _ = Field("profile-email");
     }
 
-    private PatientFixture OpenFixtureProfile()
+    private PatientFixture OpenFixtureProfile(bool hasInsurer = true)
     {
         var suffix = RandomSuffix();
         var email = $"profile-{suffix}@example.invalid";
@@ -150,8 +205,8 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
 
             DECLARE @bsn char(9);
             SELECT TOP (1) @bsn=options.Bsn
-            FROM (VALUES ('999999990'), ('999999989'), ('999999977'), ('999999965'), ('999999953'),
-                         ('999999941'), ('999999930'), ('999999929'), ('999999917'), ('999999905')) options(Bsn)
+            FROM (VALUES ('999990007'), ('999990019'), ('999990020'), ('999990032'), ('999990044'),
+                         ('999990056'), ('999990068'), ('999990081'), ('999990093'), ('999990111')) options(Bsn)
             WHERE NOT EXISTS (
                 SELECT 1 FROM dbo.Patient existing WITH (UPDLOCK, HOLDLOCK) WHERE existing.Bsn=options.Bsn
             )
@@ -160,7 +215,8 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
 
             EXEC sys.sp_set_session_context @key=N'UserId', @value=@gpUser;
             INSERT dbo.Patient(UserId,PracticeId,Bsn,DateOfBirth,Street,HouseNumber,PostalCode,City,Phone,HealthInsurerId,PolicyNumber)
-            VALUES (@patientUser,@practice,@bsn,'19900512',N'Teststraat',1,'1234AB',N'Teststad','0611122233',@firstInsurerId,'12345001');
+            VALUES (@patientUser,@practice,@bsn,'19900512',N'Teststraat',1,'1234AB',N'Teststad','0611122233',
+                    CASE WHEN @hasInsurer=1 THEN @firstInsurerId END,'12345001');
 
             COMMIT TRANSACTION;
             SELECT @patientUser,@bsn,@newInsurerId;
@@ -170,6 +226,7 @@ public sealed class US_9_3_PatientProfileTests : StorySeleniumTestBase
         command.Parameters.AddWithValue("@bsnLookupEmail", $"profile-bsn-lookup-{suffix}@example.invalid");
         command.Parameters.AddWithValue("@email", email);
         command.Parameters.AddWithValue("@hash", BCrypt.Net.BCrypt.HashPassword(TestPassword));
+        command.Parameters.AddWithValue("@hasInsurer", hasInsurer);
         command.Parameters.AddWithValue("@firstInsurer", firstInsurer);
         command.Parameters.AddWithValue("@newInsurer", newInsurer);
         using var reader = command.ExecuteReader();
