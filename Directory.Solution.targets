@@ -1,0 +1,35 @@
+<Project>
+  <!-- The solution command provisions the test environment. Direct project calls still use VSTest. -->
+  <Target Name="VSTest">
+    <Error Condition="'$(VSTestTestCaseFilter)' != '' Or '$(VSTestListTests)' == 'true'
+                      Or '$(VSTestSetting)' != '' Or '$(VSTestCLIRunSettings)' != ''
+                      Or '$(VSTestLogger)' != '' Or '$(VSTestResultsDirectory)' != ''
+                      Or '$(VSTestCollect)' != '' Or '$(VSTestDiag)' != ''
+                      Or '$(VSTestNoBuild)' == 'true' Or '$(TargetFramework)' != ''
+                      Or '$(VSTestBlame)' == 'true' Or '$(VSTestBlameCrash)' == 'true' Or '$(VSTestBlameHang)' == 'true'"
+           Text="Gebruik dotnet test GentleHealersApi.Tests/GentleHealersApi.Tests.csproj met een eigen testomgeving voor deze testopties." />
+
+    <PropertyGroup>
+      <_TestComposeProject>gentlehealers-dotnet-$([System.Guid]::NewGuid().ToString('N'))</_TestComposeProject>
+      <_TestCompose>docker compose --project-name $(_TestComposeProject) -f compose.tests.yml</_TestCompose>
+    </PropertyGroup>
+
+    <Exec WorkingDirectory="$(MSBuildThisFileDirectory)"
+          Command="$(_TestCompose) up --build --exit-code-from tests --attach tests"
+          EnvironmentVariables="GH_TEST_SUITE=dotnet"
+          IgnoreExitCode="true"
+          IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="_TestExitCode" />
+    </Exec>
+    <Exec WorkingDirectory="$(MSBuildThisFileDirectory)"
+          Command="$(_TestCompose) down --volumes --rmi local"
+          IgnoreExitCode="true"
+          IgnoreStandardErrorWarningFormat="true">
+      <Output TaskParameter="ExitCode" PropertyName="_TestCleanupExitCode" />
+    </Exec>
+    <Warning Condition="'$(_TestCleanupExitCode)' != '0'"
+             Text="Docker kon testproject $(_TestComposeProject) niet volledig opruimen." />
+    <Error Condition="'$(_TestExitCode)' != '0'"
+           Text="De geïsoleerde .NET-testrun eindigde met afsluitcode $(_TestExitCode). Controleer de testuitvoer en of Docker draait." />
+  </Target>
+</Project>

@@ -6,7 +6,6 @@ using GentleHealersApi.Tests.TestData.Factories;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using OpenQA.Selenium;
-using OpenQA.Selenium.Chrome;
 using OpenQA.Selenium.Support.UI;
 using System.Text.Json;
 
@@ -171,8 +170,7 @@ public sealed class US_2_3_AppointmentBookingSeleniumTests : TestBase
     {
         var scenario = CreateScenario();
         var secondPatient = _factory.CreateAdditionalPatientReferral(scenario);
-        using var secondDriver = new ChromeDriver();
-        secondDriver.Manage().Window.Maximize();
+        using var secondDriver = CreateBrowser();
         var secondSchedule = new PatientAppointmentSchedulePage(secondDriver);
         try
         {

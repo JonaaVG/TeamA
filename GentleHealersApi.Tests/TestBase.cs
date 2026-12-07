@@ -12,6 +12,13 @@ namespace GentleHealersApi.Tests
 
         protected const string BaseUrl = "http://localhost:5173";
 
+        protected static ChromeDriver CreateBrowser()
+        {
+            var options = new ChromeOptions();
+            options.AddArgument("--window-size=1440,1000");
+            return new ChromeDriver(options);
+        }
+
         [TestInitialize]
         public void Setup()
         {
@@ -24,8 +31,7 @@ namespace GentleHealersApi.Tests
             {
                 _logger.Info("Testomgeving wordt gestart.");
 
-                _driver = new ChromeDriver();
-                _driver.Manage().Window.Maximize();
+                _driver = CreateBrowser();
 
                 _logger.Info("Chrome browser succesvol gestart.");
 

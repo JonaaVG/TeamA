@@ -1,0 +1,39 @@
+name: gentlehealers-tests
+
+# This password is only used inside the isolated test network.
+x-test-sql-password: &test-sql-password 'GentleHealersLocalTest!270'
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2025-latest@sha256:2b5b581621126574f3d1f75e78d3eebe8d05aedb59ad0cfdf9aa42cb0634d726
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: 'Y'
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: *test-sql-password
+      MSSQL_TCP_PORT: '14338'
+      TZ: Europe/Amsterdam
+    tmpfs:
+      - /var/opt/mssql:rw,size=1500m,uid=10001,gid=0,mode=0770
+    networks:
+      - tests
+
+  tests:
+    build:
+      context: .
+      dockerfile: scripts/testing/Dockerfile
+    platform: linux/amd64
+    depends_on:
+      - sql
+    network_mode: service:sql
+    environment:
+      SQLCMDPASSWORD: *test-sql-password
+      GH_TEST_SUITE: ${GH_TEST_SUITE:-all}
+      NO_PROXY: localhost,127.0.0.1,::1
+      no_proxy: localhost,127.0.0.1,::1
+    init: true
+    shm_size: 1gb
+
+networks:
+  tests:
+    internal: true
