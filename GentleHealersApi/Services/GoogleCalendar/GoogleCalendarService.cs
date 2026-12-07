@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using GentleHealersApi.DTOs.GoogleCalendar;
@@ -29,6 +30,12 @@ public class GoogleCalendarService : IGoogleCalendarService
     private readonly IDataProtector _stateProtector;
     private readonly ILogger<GoogleCalendarService> _logger;
 
+    // Result of turning the stored refresh token into an access token
+    // Ok      = token works
+    // Revoked = the specialist must reconnect (consent withdrawn, or token can no longer be decrypted)
+    // Failed  = temporary problem (network, Google outage): keep the stored status as is
+    private enum TokenCheck { Ok, Revoked, Failed }
+
     public GoogleCalendarService(
         ISqlConnectionFactory connectionFactory,
         HttpClient http,
@@ -48,6 +55,15 @@ public class GoogleCalendarService : IGoogleCalendarService
     {
         var row = await GetConnectionRowAsync(specialistUserId);
         if (row is null) return new GoogleCalendarStatusDto(false, false, null);
+
+        // Verify with Google every time the specialist opens the page,
+        // so a revoked connection is noticed without a patient having to open the schedule
+        if (row.Status == "Connected")
+        {
+            var (check, _) = await GetAccessTokenAsync(specialistUserId, row);
+            if (check == TokenCheck.Revoked)
+                return new GoogleCalendarStatusDto(false, true, row.ConnectedAt);
+        }
 
         return new GoogleCalendarStatusDto(
             IsConnected: row.Status == "Connected",
@@ -108,25 +124,12 @@ public class GoogleCalendarService : IGoogleCalendarService
         if (row is null) return new(CalendarLookupStatus.NotConnected, Array.Empty<BusyPeriod>());
         if (row.Status != "Connected") return Unavailable();
 
+        // Toestemming ingetrokken of verlopen -> specialist moet opnieuw koppelen (AC 5.9.4)
+        var (check, accessToken) = await GetAccessTokenAsync(specialistUserId, row);
+        if (check != TokenCheck.Ok) return Unavailable();
+
         try
         {
-            var refreshToken = _tokenProtector.Unprotect(row.RefreshTokenProtected);
-            var token = await RequestTokenAsync(new Dictionary<string, string>
-            {
-                ["refresh_token"] = refreshToken,
-                ["client_id"] = _options.ClientId,
-                ["client_secret"] = _options.ClientSecret,
-                ["grant_type"] = "refresh_token"
-            });
-
-            // Toestemming ingetrokken of verlopen -> specialist moet opnieuw koppelen (AC 5.9.4)
-            if (token.Error == "invalid_grant")
-            {
-                await MarkExpiredAsync(specialistUserId);
-                return Unavailable();
-            }
-            if (string.IsNullOrEmpty(token.AccessToken)) return Unavailable();
-
             using var request = new HttpRequestMessage(HttpMethod.Post, FreeBusyUrl)
             {
                 Content = JsonContent.Create(new
@@ -136,16 +139,24 @@ public class GoogleCalendarService : IGoogleCalendarService
                     items = new[] { new { id = "primary" } }
                 })
             };
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
             using var response = await _http.SendAsync(request);
-            if (response.StatusCode != HttpStatusCode.OK) return Unavailable();
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                // Google's response body contains the exact reason (e.g. accessNotConfigured)
+                var body = await response.Content.ReadAsStringAsync();
+                _logger.LogWarning("FreeBusy returned {Status} for specialist {UserId}: {Body}",
+                    (int)response.StatusCode, specialistUserId, body);
+                return Unavailable();
+            }
 
             using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             if (!doc.RootElement.TryGetProperty("calendars", out var calendars) ||
                 !calendars.TryGetProperty("primary", out var primary) ||
-                primary.TryGetProperty("errors", out _))
+                primary.TryGetProperty("errors", out var errors))
             {
+                _logger.LogWarning("FreeBusy response had no usable primary calendar for specialist {UserId}", specialistUserId);
                 return Unavailable();
             }
 
@@ -168,6 +179,52 @@ public class GoogleCalendarService : IGoogleCalendarService
     }
 
     // ---------- helpers ----------
+
+    // Single place that turns the stored refresh token into an access token.
+    // Used by both the status check and the busy-periods lookup.
+    private async Task<(TokenCheck Result, string? AccessToken)> GetAccessTokenAsync(
+        int specialistUserId, ConnectionRow row)
+    {
+        try
+        {
+            var refreshToken = _tokenProtector.Unprotect(row.RefreshTokenProtected);
+            var token = await RequestTokenAsync(new Dictionary<string, string>
+            {
+                ["refresh_token"] = refreshToken,
+                ["client_id"] = _options.ClientId,
+                ["client_secret"] = _options.ClientSecret,
+                ["grant_type"] = "refresh_token"
+            });
+
+            if (token.Error == "invalid_grant")
+            {
+                await MarkExpiredAsync(specialistUserId);
+                return (TokenCheck.Revoked, null);
+            }
+
+            if (string.IsNullOrEmpty(token.AccessToken))
+            {
+                _logger.LogWarning("Token refresh failed for specialist {UserId}: {Error}",
+                    specialistUserId, token.Error);
+                return (TokenCheck.Failed, null);
+            }
+
+            return (TokenCheck.Ok, token.AccessToken);
+        }
+        catch (CryptographicException ex)
+        {
+            // Data protection keys were lost or changed: the token is useless, reconnecting is the only fix
+            _logger.LogError(ex, "Cannot decrypt refresh token for specialist {UserId}", specialistUserId);
+            await MarkExpiredAsync(specialistUserId);
+            return (TokenCheck.Revoked, null);
+        }
+        catch (Exception ex)
+        {
+            // Network problem or Google outage: do not change the stored status
+            _logger.LogWarning(ex, "Token check failed for specialist {UserId}", specialistUserId);
+            return (TokenCheck.Failed, null);
+        }
+    }
 
     private static BusyPeriodsResult Unavailable() =>
         new(CalendarLookupStatus.Unavailable, Array.Empty<BusyPeriod>());

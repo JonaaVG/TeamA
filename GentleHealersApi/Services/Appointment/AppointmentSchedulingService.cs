@@ -22,7 +22,7 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
     public AppointmentSchedulingService(ISqlConnectionFactory db, IGoogleCalendarService googleCalendar)
     {
         _connectionFactory = db;
-        _googleCalendar = googleCalendar;;
+        _googleCalendar = googleCalendar; ;
     }
 
     private sealed record ReferralTreatmentInfo(
@@ -30,16 +30,16 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
     string SpecialtyName, string TreatmentDescription, string ReferredBy, DateTime ReferredAt,
     int PatientId, int TreatmentCodeId);
 
-private sealed record FollowUpBase(
-    SpecialistRow Specialist, int SpecialtyId, string SpecialtyName, int LocationId,
-    DateTime PreviousStart, string PatientName);
+    private sealed record FollowUpBase(
+        SpecialistRow Specialist, int SpecialtyId, string SpecialtyName, int LocationId,
+        DateTime PreviousStart, string PatientName);
 
-private sealed record TreatmentCodeRow(int TreatmentCodeId, int DurationQuarters);
+    private sealed record TreatmentCodeRow(int TreatmentCodeId, int DurationQuarters);
 
-private sealed record BookingData(
-    int PatientId, SpecialistRow Specialist, int LocationId, int SpecialtyId,
-    int TreatmentCodeId, int DurationQuarters, int? ReferralTreatmentId,
-    int? PreviousAppointmentId, DateTime Start);
+    private sealed record BookingData(
+        int PatientId, SpecialistRow Specialist, int LocationId, int SpecialtyId,
+        int TreatmentCodeId, int DurationQuarters, int? ReferralTreatmentId,
+        int? PreviousAppointmentId, DateTime Start);
 
     private sealed record SpecialistRow(int SpecialistId, int UserId, string FullName);
 
@@ -66,212 +66,212 @@ private sealed record BookingData(
 
     public async Task<WeekScheduleDto?> GetWeekScheduleAsync(
     int userId, int referralTreatmentId, int specialistId, DateTime? weekStart, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var info = await LoadReferralTreatmentAsync(connection, userId, referralTreatmentId, ct);
-    if (info is null) return null;
-
-    var specialist = (await LoadSpecialistsAsync(connection, info.SpecialtyId, specialistId, ct)).FirstOrDefault();
-    if (specialist is null) return null;
-
-    return await BuildWeekScheduleAsync(
-        connection, specialist, info.LocationId, info.DurationQuarters,
-        NormalizeWeekStart(weekStart), applyBookingNotice: true, ct);
-}
-
-private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
-    SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
-    DateTime from, bool applyBookingNotice, CancellationToken ct)
-{
-    var to = from.AddDays(7);
-    var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
-
-    // Appointments of other patients are not visible to the caller, so read them
-    // through the specialist's own connection (read-only).
-    var busy = new List<(DateTime Start, DateTime End)>();
-    await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
     {
-        busy.AddRange(await LoadAppointmentsAsync(specialistConn, specialist.SpecialistId, from, to, ct));
-        busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var info = await LoadReferralTreatmentAsync(connection, userId, referralTreatmentId, ct);
+        if (info is null) return null;
+
+        var specialist = (await LoadSpecialistsAsync(connection, info.SpecialtyId, specialistId, ct)).FirstOrDefault();
+        if (specialist is null) return null;
+
+        return await BuildWeekScheduleAsync(
+            connection, specialist, info.LocationId, info.DurationQuarters,
+            NormalizeWeekStart(weekStart), applyBookingNotice: true, ct);
     }
 
-    // The minimum notice only applies to online booking by patients, not to specialists
-    var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
-    var earliestBookable = NowLocal().AddHours(noticeHours);
-
-    var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
-    var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
-
-    var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
-    var calendarChecked = status == CalendarLookupStatus.Ok;
-    var calendarUnavailable = status == CalendarLookupStatus.Unavailable;
-    if (calendarChecked)
+    private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
+        SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
+        DateTime from, bool applyBookingNotice, CancellationToken ct)
     {
-        foreach (var (start, end) in periods)
+        var to = from.AddDays(7);
+        var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
+
+        // Appointments of other patients are not visible to the caller, so read them
+        // through the specialist's own connection (read-only).
+        var busy = new List<(DateTime Start, DateTime End)>();
+        await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
         {
-            busy.Add((
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
+            busy.AddRange(await LoadAppointmentsAsync(specialistConn, specialist.SpecialistId, from, to, ct));
+            busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
         }
-    }
 
-    var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
-    if (calendarUnavailable)
-    {
-        // Do not present slots as free when the specialist has an agenda connection
-        // but the free/busy check could not be completed.
-        days = days.Select(day => day with { Slots = [] }).ToList();
-    }
+        // The minimum notice only applies to online booking by patients, not to specialists
+        var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
+        var earliestBookable = NowLocal().AddHours(noticeHours);
 
-    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days,
-        calendarUnavailable);
-}
+        var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
+        var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
 
-public async Task<FollowUpContextDto?> GetFollowUpContextAsync(
-    int userId, int patientId, int previousAppointmentId, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var fu = await LoadFollowUpBaseAsync(connection, userId, patientId, previousAppointmentId, ct);
-    if (fu is null) return null;
-
-    var codes = await LoadTreatmentCodesAsync(connection, fu.SpecialtyId, ct);
-
-    return new FollowUpContextDto(
-        patientId, fu.PatientName, previousAppointmentId, fu.PreviousStart, fu.SpecialtyName,
-        new SpecialistListItemDto(fu.Specialist.SpecialistId, fu.Specialist.FullName), codes);
-}
-
-public async Task<WeekScheduleDto?> GetFollowUpWeekScheduleAsync(
-    int userId, int patientId, int previousAppointmentId, int treatmentCodeId,
-    DateTime? weekStart, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var fu = await LoadFollowUpBaseAsync(connection, userId, patientId, previousAppointmentId, ct);
-    if (fu is null) return null;
-
-    var code = await LoadTreatmentCodeAsync(connection, treatmentCodeId, fu.SpecialtyId, ct);
-    if (code is null) return null;
-
-    return await BuildWeekScheduleAsync(
-        connection, fu.Specialist, fu.LocationId, code.DurationQuarters,
-        NormalizeWeekStart(weekStart), applyBookingNotice: false, ct);
-}
-    // ---------------------------------------------------------------- slotberekening
-public async Task<BookingResult> BookReferralAppointmentAsync(
-    int userId, int referralTreatmentId, CreateAppointmentRequest req, CancellationToken ct)
-{
-    // AC 2.3.3: the patient must have accepted the privacy warning
-    if (!req.AcceptsRecordAccess) return new(BookingStatus.ConsentRequired);
-
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var info = await LoadReferralTreatmentAsync(connection, userId, referralTreatmentId, ct);
-    if (info is null) return new(BookingStatus.NotFound);
-
-    var specialist = (await LoadSpecialistsAsync(connection, info.SpecialtyId, req.SpecialistId, ct)).FirstOrDefault();
-    if (specialist is null) return new(BookingStatus.NotFound);
-
-    var data = new BookingData(
-        info.PatientId, specialist, info.LocationId, info.SpecialtyId,
-    info.TreatmentCodeId, info.DurationQuarters, referralTreatmentId,
-    PreviousAppointmentId: null, ToLocal(req.StartTime));
-
-    return await BookAsync(connection, userId, data, applyBookingNotice: true,
-        onCreated: async (conn, tx, _) =>
+        var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
+        var calendarChecked = status == CalendarLookupStatus.Ok;
+        var calendarUnavailable = status == CalendarLookupStatus.Unavailable;
+        if (calendarChecked)
         {
-            // Mark the referral treatment as scheduled; the Status = 'Open' guard blocks double submits
-            await using var upd = new SqlCommand(
-                "UPDATE ReferralTreatment SET Status = 'Scheduled' " +
-                "WHERE ReferralTreatmentId = @Id AND Status = 'Open';", conn, tx);
-            upd.Parameters.AddWithValue("@Id", referralTreatmentId);
-            if (await upd.ExecuteNonQueryAsync(ct) != 1) return false;
+            foreach (var (start, end) in periods)
+            {
+                busy.Add((
+                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
+                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
+            }
+        }
 
-            // Give the chosen specialist access to the record (AC 2.3.3).
-            await using var grant = new SqlCommand(@"
+        var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
+        if (calendarUnavailable)
+        {
+            // Do not present slots as free when the specialist has an agenda connection
+            // but the free/busy check could not be completed.
+            days = days.Select(day => day with { Slots = [] }).ToList();
+        }
+
+        return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days,
+            calendarUnavailable);
+    }
+
+    public async Task<FollowUpContextDto?> GetFollowUpContextAsync(
+        int userId, int patientId, int previousAppointmentId, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var fu = await LoadFollowUpBaseAsync(connection, userId, patientId, previousAppointmentId, ct);
+        if (fu is null) return null;
+
+        var codes = await LoadTreatmentCodesAsync(connection, fu.SpecialtyId, ct);
+
+        return new FollowUpContextDto(
+            patientId, fu.PatientName, previousAppointmentId, fu.PreviousStart, fu.SpecialtyName,
+            new SpecialistListItemDto(fu.Specialist.SpecialistId, fu.Specialist.FullName), codes);
+    }
+
+    public async Task<WeekScheduleDto?> GetFollowUpWeekScheduleAsync(
+        int userId, int patientId, int previousAppointmentId, int treatmentCodeId,
+        DateTime? weekStart, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var fu = await LoadFollowUpBaseAsync(connection, userId, patientId, previousAppointmentId, ct);
+        if (fu is null) return null;
+
+        var code = await LoadTreatmentCodeAsync(connection, treatmentCodeId, fu.SpecialtyId, ct);
+        if (code is null) return null;
+
+        return await BuildWeekScheduleAsync(
+            connection, fu.Specialist, fu.LocationId, code.DurationQuarters,
+            NormalizeWeekStart(weekStart), applyBookingNotice: false, ct);
+    }
+    // ---------------------------------------------------------------- slotberekening
+    public async Task<BookingResult> BookReferralAppointmentAsync(
+        int userId, int referralTreatmentId, CreateAppointmentRequest req, CancellationToken ct)
+    {
+        // AC 2.3.3: the patient must have accepted the privacy warning
+        if (!req.AcceptsRecordAccess) return new(BookingStatus.ConsentRequired);
+
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var info = await LoadReferralTreatmentAsync(connection, userId, referralTreatmentId, ct);
+        if (info is null) return new(BookingStatus.NotFound);
+
+        var specialist = (await LoadSpecialistsAsync(connection, info.SpecialtyId, req.SpecialistId, ct)).FirstOrDefault();
+        if (specialist is null) return new(BookingStatus.NotFound);
+
+        var data = new BookingData(
+            info.PatientId, specialist, info.LocationId, info.SpecialtyId,
+        info.TreatmentCodeId, info.DurationQuarters, referralTreatmentId,
+        PreviousAppointmentId: null, ToLocal(req.StartTime));
+
+        return await BookAsync(connection, userId, data, applyBookingNotice: true,
+            onCreated: async (conn, tx, _) =>
+            {
+                // Mark the referral treatment as scheduled; the Status = 'Open' guard blocks double submits
+                await using var upd = new SqlCommand(
+                    "UPDATE ReferralTreatment SET Status = 'Scheduled' " +
+                    "WHERE ReferralTreatmentId = @Id AND Status = 'Open';", conn, tx);
+                upd.Parameters.AddWithValue("@Id", referralTreatmentId);
+                if (await upd.ExecuteNonQueryAsync(ct) != 1) return false;
+
+                // Give the chosen specialist access to the record (AC 2.3.3).
+                await using var grant = new SqlCommand(@"
 IF NOT EXISTS (SELECT 1 FROM dbo.RecordAccess
                WHERE PatientId = @PatientId AND UserId = @UserId AND RevokedAt IS NULL)
     INSERT INTO dbo.RecordAccess (PatientId, UserId, GrantedAt, GrantedVia)
     VALUES (@PatientId, @UserId, SYSUTCDATETIME(), @GrantedVia);", conn, tx);
-grant.Parameters.AddWithValue("@PatientId", info.PatientId);
-grant.Parameters.AddWithValue("@UserId", specialist.UserId);
-grant.Parameters.AddWithValue("@GrantedVia", "Patient");
-await grant.ExecuteNonQueryAsync(ct);
-return true;
-        }, ct);
-}
-
-public async Task<BookingResult> BookFollowUpAppointmentAsync(
-    int userId, CreateFollowUpAppointmentRequest req, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var fu = await LoadFollowUpBaseAsync(connection, userId, req.PatientId, req.PreviousAppointmentId, ct);
-    if (fu is null) return new(BookingStatus.NotFound);
-
-    // The chosen code must belong to the same specialty as the previous appointment
-    var code = await LoadTreatmentCodeAsync(connection, req.TreatmentCodeId, fu.SpecialtyId, ct);
-    if (code is null) return new(BookingStatus.InvalidTreatmentCode);
-
-    var data = new BookingData(
-        req.PatientId, fu.Specialist, fu.LocationId, fu.SpecialtyId,
-        code.TreatmentCodeId, code.DurationQuarters, ReferralTreatmentId: null,
-        req.PreviousAppointmentId, ToLocal(req.StartTime));
-
-    // RecordAccess already exists (checked in LoadFollowUpBaseAsync), no referral to update
-    return await BookAsync(connection, userId, data, applyBookingNotice: false,
-        onCreated: null, ct);
-}
-
-private async Task<BookingResult> BookAsync(
-    SqlConnection connection, int userId, BookingData d, bool applyBookingNotice,
-    Func<SqlConnection, SqlTransaction, int, Task<bool>>? onCreated, CancellationToken ct)
-{
-    var end = d.Start + TimeSpan.FromMinutes(SlotMinutes * d.DurationQuarters);
-
-    // AC 2.3.2: block online booking within the notice period (patients only)
-    if (applyBookingNotice)
-    {
-        var noticeHours = await GetMinBookingNoticeHoursAsync(connection, ct);
-        if (d.Start < NowLocal().AddHours(noticeHours)) return new(BookingStatus.TooSoon);
+                grant.Parameters.AddWithValue("@PatientId", info.PatientId);
+                grant.Parameters.AddWithValue("@UserId", specialist.UserId);
+                grant.Parameters.AddWithValue("@GrantedVia", "Patient");
+                await grant.ExecuteNonQueryAsync(ct);
+                return true;
+            }, ct);
     }
 
-    // The requested start must be a slot the schedule would actually offer
-    // (opening hours, 15-minute grid, Google Calendar, existing appointments)
-    var weekFrom = NormalizeWeekStart(d.Start);
-    var week = await BuildWeekScheduleAsync(
-        connection, d.Specialist, d.LocationId, d.DurationQuarters, weekFrom, applyBookingNotice, ct);
-    if (!week.Days.Any(day => day.Slots.Contains(d.Start))) return new(BookingStatus.SlotUnavailable);
-
-    await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
-
-    // Serialize bookings per specialist, so two requests cannot both pass the overlap check
-    await using (var lockCmd = new SqlCommand("sp_getapplock", connection, tx))
+    public async Task<BookingResult> BookFollowUpAppointmentAsync(
+        int userId, CreateFollowUpAppointmentRequest req, CancellationToken ct)
     {
-        lockCmd.CommandType = CommandType.StoredProcedure;
-        lockCmd.Parameters.AddWithValue("@Resource", $"book-specialist-{d.Specialist.SpecialistId}");
-        lockCmd.Parameters.AddWithValue("@LockMode", "Exclusive");
-        lockCmd.Parameters.AddWithValue("@LockOwner", "Transaction");
-        lockCmd.Parameters.AddWithValue("@LockTimeout", 5000);
-        var ret = new SqlParameter { Direction = ParameterDirection.ReturnValue, SqlDbType = SqlDbType.Int };
-        lockCmd.Parameters.Add(ret);
-        await lockCmd.ExecuteNonQueryAsync(ct);
-        if ((int)ret.Value < 0) return new(BookingStatus.SlotUnavailable);
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var fu = await LoadFollowUpBaseAsync(connection, userId, req.PatientId, req.PreviousAppointmentId, ct);
+        if (fu is null) return new(BookingStatus.NotFound);
+
+        // The chosen code must belong to the same specialty as the previous appointment
+        var code = await LoadTreatmentCodeAsync(connection, req.TreatmentCodeId, fu.SpecialtyId, ct);
+        if (code is null) return new(BookingStatus.InvalidTreatmentCode);
+
+        var data = new BookingData(
+            req.PatientId, fu.Specialist, fu.LocationId, fu.SpecialtyId,
+            code.TreatmentCodeId, code.DurationQuarters, ReferralTreatmentId: null,
+            req.PreviousAppointmentId, ToLocal(req.StartTime));
+
+        // RecordAccess already exists (checked in LoadFollowUpBaseAsync), no referral to update
+        return await BookAsync(connection, userId, data, applyBookingNotice: false,
+            onCreated: null, ct);
     }
 
-    // Final overlap check under the lock (read through the specialist's own connection)
-    await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(d.Specialist.UserId))
+    private async Task<BookingResult> BookAsync(
+        SqlConnection connection, int userId, BookingData d, bool applyBookingNotice,
+        Func<SqlConnection, SqlTransaction, int, Task<bool>>? onCreated, CancellationToken ct)
     {
-        var clash =
-            (await LoadAppointmentsAsync(specialistConn, d.Specialist.SpecialistId, d.Start, end, ct)).Count > 0 ||
-            (await LoadUnavailabilityAsync(specialistConn, d.Specialist.SpecialistId, d.Start, end, ct)).Count > 0;
-        if (clash) return new(BookingStatus.SlotUnavailable);
-    }
+        var end = d.Start + TimeSpan.FromMinutes(SlotMinutes * d.DurationQuarters);
 
-    // Status/CreatedAt use their column defaults; EndTime is computed
-    const string insertSql = @"
+        // AC 2.3.2: block online booking within the notice period (patients only)
+        if (applyBookingNotice)
+        {
+            var noticeHours = await GetMinBookingNoticeHoursAsync(connection, ct);
+            if (d.Start < NowLocal().AddHours(noticeHours)) return new(BookingStatus.TooSoon);
+        }
+
+        // The requested start must be a slot the schedule would actually offer
+        // (opening hours, 15-minute grid, Google Calendar, existing appointments)
+        var weekFrom = NormalizeWeekStart(d.Start);
+        var week = await BuildWeekScheduleAsync(
+            connection, d.Specialist, d.LocationId, d.DurationQuarters, weekFrom, applyBookingNotice, ct);
+        if (!week.Days.Any(day => day.Slots.Contains(d.Start))) return new(BookingStatus.SlotUnavailable);
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+
+        // Serialize bookings per specialist, so two requests cannot both pass the overlap check
+        await using (var lockCmd = new SqlCommand("sp_getapplock", connection, tx))
+        {
+            lockCmd.CommandType = CommandType.StoredProcedure;
+            lockCmd.Parameters.AddWithValue("@Resource", $"book-specialist-{d.Specialist.SpecialistId}");
+            lockCmd.Parameters.AddWithValue("@LockMode", "Exclusive");
+            lockCmd.Parameters.AddWithValue("@LockOwner", "Transaction");
+            lockCmd.Parameters.AddWithValue("@LockTimeout", 5000);
+            var ret = new SqlParameter { Direction = ParameterDirection.ReturnValue, SqlDbType = SqlDbType.Int };
+            lockCmd.Parameters.Add(ret);
+            await lockCmd.ExecuteNonQueryAsync(ct);
+            if ((int)ret.Value < 0) return new(BookingStatus.SlotUnavailable);
+        }
+
+        // Final overlap check under the lock (read through the specialist's own connection)
+        await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(d.Specialist.UserId))
+        {
+            var clash =
+                (await LoadAppointmentsAsync(specialistConn, d.Specialist.SpecialistId, d.Start, end, ct)).Count > 0 ||
+                (await LoadUnavailabilityAsync(specialistConn, d.Specialist.SpecialistId, d.Start, end, ct)).Count > 0;
+            if (clash) return new(BookingStatus.SlotUnavailable);
+        }
+
+        // Status/CreatedAt use their column defaults; EndTime is computed
+        const string insertSql = @"
 INSERT INTO Appointment
     (ReferralTreatmentId, PatientId, SpecialistId, FollowUpAppointmentId,
      SpecialtyId, StartTime, DurationQuarters, CreatedByUserId)
@@ -280,45 +280,45 @@ VALUES
      @SpecialtyId, @StartTime, @DurationQuarters, @CreatedByUserId);
 SELECT CAST(SCOPE_IDENTITY() AS INT);";
 
-    int appointmentId;
-    await using (var cmd = new SqlCommand(insertSql, connection, tx))
-    {
-        cmd.Parameters.AddWithValue("@ReferralTreatmentId", (object?)d.ReferralTreatmentId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@PatientId", d.PatientId);
-        cmd.Parameters.AddWithValue("@SpecialistId", d.Specialist.SpecialistId);
-        cmd.Parameters.AddWithValue("@FollowUpAppointmentId", (object?)d.PreviousAppointmentId ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("@SpecialtyId", d.SpecialtyId);
-        cmd.Parameters.AddWithValue("@StartTime", d.Start);
-        cmd.Parameters.AddWithValue("@DurationQuarters", d.DurationQuarters);
-        cmd.Parameters.AddWithValue("@CreatedByUserId", userId);
-        appointmentId = (int)(await cmd.ExecuteScalarAsync(ct))!;
-    }
+        int appointmentId;
+        await using (var cmd = new SqlCommand(insertSql, connection, tx))
+        {
+            cmd.Parameters.AddWithValue("@ReferralTreatmentId", (object?)d.ReferralTreatmentId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@PatientId", d.PatientId);
+            cmd.Parameters.AddWithValue("@SpecialistId", d.Specialist.SpecialistId);
+            cmd.Parameters.AddWithValue("@FollowUpAppointmentId", (object?)d.PreviousAppointmentId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@SpecialtyId", d.SpecialtyId);
+            cmd.Parameters.AddWithValue("@StartTime", d.Start);
+            cmd.Parameters.AddWithValue("@DurationQuarters", d.DurationQuarters);
+            cmd.Parameters.AddWithValue("@CreatedByUserId", userId);
+            appointmentId = (int)(await cmd.ExecuteScalarAsync(ct))!;
+        }
 
-    // The initial treatment code goes in AppointmentTreatment (IsExtra = 0);
-    // extra codes are added later when the appointment is edited (IsExtra = 1)
-    await using (var cmd = new SqlCommand(@"
+        // The initial treatment code goes in AppointmentTreatment (IsExtra = 0);
+        // extra codes are added later when the appointment is edited (IsExtra = 1)
+        await using (var cmd = new SqlCommand(@"
         INSERT INTO AppointmentTreatment (AppointmentId, TreatmentCodeId, IsExtra, AddedByUserId, Note)
             VALUES (@AppointmentId, @TreatmentCodeId, 0, @UserId, 
             (SELECT rt.Note
              FROM dbo.ReferralTreatment rt
              WHERE rt.ReferralTreatmentId = @ReferralTreatmentId));", connection, tx))
-    {
-        cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
-        cmd.Parameters.AddWithValue("@TreatmentCodeId", d.TreatmentCodeId);
-        cmd.Parameters.AddWithValue("@UserId", userId);
-        cmd.Parameters.Add("@ReferralTreatmentId", SqlDbType.Int).Value =
-        (object?)d.ReferralTreatmentId ?? DBNull.Value;
-        await cmd.ExecuteNonQueryAsync(ct);
+        {
+            cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
+            cmd.Parameters.AddWithValue("@TreatmentCodeId", d.TreatmentCodeId);
+            cmd.Parameters.AddWithValue("@UserId", userId);
+            cmd.Parameters.Add("@ReferralTreatmentId", SqlDbType.Int).Value =
+            (object?)d.ReferralTreatmentId ?? DBNull.Value;
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
+
+        if (onCreated is not null && !await onCreated(connection, tx, appointmentId))
+            return new(BookingStatus.AlreadyScheduled); // dispose rolls the transaction back
+
+        await tx.CommitAsync(ct);
+
+        return new(BookingStatus.Created, new AppointmentCreatedDto(
+            appointmentId, d.Start, end, d.Specialist.SpecialistId, d.Specialist.FullName));
     }
-
-    if (onCreated is not null && !await onCreated(connection, tx, appointmentId))
-        return new(BookingStatus.AlreadyScheduled); // dispose rolls the transaction back
-
-    await tx.CommitAsync(ct);
-
-    return new(BookingStatus.Created, new AppointmentCreatedDto(
-        appointmentId, d.Start, end, d.Specialist.SpecialistId, d.Specialist.FullName));
-}
     private static List<DayScheduleDto> BuildDays(
         DateTime weekStart,
         int durationQuarters,
@@ -510,19 +510,19 @@ WHERE SpecialistId = @SpecialistId
     }
 
     private static DateTime ToLocal(DateTime value) => value.Kind switch
-{
-    DateTimeKind.Utc => TimeZoneInfo.ConvertTimeFromUtc(value, AppTimeZone),
-    DateTimeKind.Local => TimeZoneInfo.ConvertTime(value, AppTimeZone),
-    _ => value, // slots are sent as local Amsterdam time without offset
-};
+    {
+        DateTimeKind.Utc => TimeZoneInfo.ConvertTimeFromUtc(value, AppTimeZone),
+        DateTimeKind.Local => TimeZoneInfo.ConvertTime(value, AppTimeZone),
+        _ => value, // slots are sent as local Amsterdam time without offset
+    };
 
-private static async Task<FollowUpBase?> LoadFollowUpBaseAsync(
-    SqlConnection conn, int userId, int patientId, int previousAppointmentId, CancellationToken ct)
-{
-    // AC 5.7.1: the logged-in specialist saw this patient (previous appointment is 'Completed')
-    // and has active RecordAccess. Specialty comes from the initial treatment code of that appointment.
-    // RecordAccess columns are an assumption: adjust to your table.
-    const string sql = @"
+    private static async Task<FollowUpBase?> LoadFollowUpBaseAsync(
+        SqlConnection conn, int userId, int patientId, int previousAppointmentId, CancellationToken ct)
+    {
+        // AC 5.7.1: the logged-in specialist saw this patient (previous appointment is 'Completed')
+        // and has active RecordAccess. Specialty comes from the initial treatment code of that appointment.
+        // RecordAccess columns are an assumption: adjust to your table.
+        const string sql = @"
 SELECT s.SpecialistId, s.UserId, su.FirstName + ' ' + su.LastName,
        sp.SpecialtyId, sp.[Name], sp.LocationId, prev.StartTime,
        pu.FirstName + ' ' + pu.LastName
@@ -543,65 +543,65 @@ WHERE s.UserId = @UserId
     AND EXISTS (SELECT 1 FROM dbo.RecordAccess ra
             WHERE ra.PatientId = @PatientId AND ra.UserId = s.UserId AND ra.RevokedAt IS NULL);";
 
-    await using var cmd = new SqlCommand(sql, conn);
-    cmd.Parameters.AddWithValue("@UserId", userId);
-    cmd.Parameters.AddWithValue("@PatientId", patientId);
-    cmd.Parameters.AddWithValue("@PreviousAppointmentId", previousAppointmentId);
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@UserId", userId);
+        cmd.Parameters.AddWithValue("@PatientId", patientId);
+        cmd.Parameters.AddWithValue("@PreviousAppointmentId", previousAppointmentId);
 
-    await using var reader = await cmd.ExecuteReaderAsync(ct);
-    if (!await reader.ReadAsync(ct)) return null;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
 
-    return new FollowUpBase(
-        new SpecialistRow(reader.GetInt32(0), reader.GetInt32(1), reader.GetString(2)),
-        reader.GetInt32(3), reader.GetString(4), reader.GetInt32(5),
-        reader.GetDateTime(6), reader.GetString(7));
-}
+        return new FollowUpBase(
+            new SpecialistRow(reader.GetInt32(0), reader.GetInt32(1), reader.GetString(2)),
+            reader.GetInt32(3), reader.GetString(4), reader.GetInt32(5),
+            reader.GetDateTime(6), reader.GetString(7));
+    }
 
-private static async Task<List<TreatmentCodeListItemDto>> LoadTreatmentCodesAsync(
-    SqlConnection conn, int specialtyId, CancellationToken ct)
-{
-    // Assumed columns: Code, DurationQuarters, IsActive. Adjust if they are named differently
-    const string sql = @"
+    private static async Task<List<TreatmentCodeListItemDto>> LoadTreatmentCodesAsync(
+        SqlConnection conn, int specialtyId, CancellationToken ct)
+    {
+        // Assumed columns: Code, DurationQuarters, IsActive. Adjust if they are named differently
+        const string sql = @"
 SELECT tc.TreatmentCodeId, tc.Code, tc.[Description], tc.DurationQuarters
 FROM TreatmentCode tc
 WHERE tc.SpecialtyId = @SpecialtyId AND tc.IsActive = 1
 ORDER BY tc.Code;";
 
-    await using var cmd = new SqlCommand(sql, conn);
-    cmd.Parameters.AddWithValue("@SpecialtyId", specialtyId);
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@SpecialtyId", specialtyId);
 
-    var list = new List<TreatmentCodeListItemDto>();
-    await using var reader = await cmd.ExecuteReaderAsync(ct);
-    while (await reader.ReadAsync(ct))
-        list.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
-    return list;
-}
+        var list = new List<TreatmentCodeListItemDto>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            list.Add(new(reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
+        return list;
+    }
 
-private static async Task<TreatmentCodeRow?> LoadTreatmentCodeAsync(
-    SqlConnection conn, int treatmentCodeId, int specialtyId, CancellationToken ct)
-{
-    const string sql = @"
+    private static async Task<TreatmentCodeRow?> LoadTreatmentCodeAsync(
+        SqlConnection conn, int treatmentCodeId, int specialtyId, CancellationToken ct)
+    {
+        const string sql = @"
 SELECT TreatmentCodeId, DurationQuarters
 FROM TreatmentCode
 WHERE TreatmentCodeId = @Id AND SpecialtyId = @SpecialtyId AND IsActive = 1;";
 
-    await using var cmd = new SqlCommand(sql, conn);
-    cmd.Parameters.AddWithValue("@Id", treatmentCodeId);
-    cmd.Parameters.AddWithValue("@SpecialtyId", specialtyId);
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@Id", treatmentCodeId);
+        cmd.Parameters.AddWithValue("@SpecialtyId", specialtyId);
 
-    await using var reader = await cmd.ExecuteReaderAsync(ct);
-    return await reader.ReadAsync(ct) ? new TreatmentCodeRow(reader.GetInt32(0), reader.GetInt32(1)) : null;
-}
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? new TreatmentCodeRow(reader.GetInt32(0), reader.GetInt32(1)) : null;
+    }
 
-public async Task<AppointmentConfirmationMailDto?> GetConfirmationMailAsync(
-    int userId, int appointmentId, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+    public async Task<AppointmentConfirmationMailDto?> GetConfirmationMailAsync(
+        int userId, int appointmentId, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
 
-    // Everything the confirmation mail needs in one query.
-    // The p.UserId filter makes sure a patient can only fetch the mail data of their own appointment.
-    // Adjust the AppUser/Specialist column names if they differ in your schema.
-    const string sql = @"
+        // Everything the confirmation mail needs in one query.
+        // The p.UserId filter makes sure a patient can only fetch the mail data of their own appointment.
+        // Adjust the AppUser/Specialist column names if they differ in your schema.
+        const string sql = @"
 SELECT pu.Email, pu.FirstName, a.PatientId, a.StartTime, a.EndTime,
        s.[Name], l.[Name], l.Street, l.HouseNumber, l.HouseNumberAddition, l.PostalCode, l.City,
        su.FirstName, su.LastName, tc.PreparationNote
@@ -616,226 +616,232 @@ LEFT JOIN AppointmentTreatment apt ON apt.AppointmentId = a.AppointmentId AND ap
 LEFT JOIN TreatmentCode tc ON tc.TreatmentCodeId = apt.TreatmentCodeId
 WHERE a.AppointmentId = @AppointmentId AND p.UserId = @UserId;";
 
-    await using var cmd = new SqlCommand(sql, connection);
-    cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
-    cmd.Parameters.AddWithValue("@UserId", userId);
+        await using var cmd = new SqlCommand(sql, connection);
+        cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
+        cmd.Parameters.AddWithValue("@UserId", userId);
 
-    await using var r = await cmd.ExecuteReaderAsync(ct);
-    if (!await r.ReadAsync(ct)) return null;
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        if (!await r.ReadAsync(ct)) return null;
 
-    // Postal code is stored as CHAR(6), show it as "1234 AB"
-    var postalCode = r.GetString(10).Trim();
-    if (postalCode.Length == 6) postalCode = $"{postalCode[..4]} {postalCode[4..]}";
+        // Postal code is stored as CHAR(6), show it as "1234 AB"
+        var postalCode = r.GetString(10).Trim();
+        if (postalCode.Length == 6) postalCode = $"{postalCode[..4]} {postalCode[4..]}";
 
-    var address = $"{r.GetString(7)} {r.GetInt32(8)}{(r.IsDBNull(9) ? "" : r.GetString(9))}, " +
-                  $"{postalCode} {r.GetString(11)}";
+        var address = $"{r.GetString(7)} {r.GetInt32(8)}{(r.IsDBNull(9) ? "" : r.GetString(9))}, " +
+                      $"{postalCode} {r.GetString(11)}";
 
-    var details = new AppointmentMailDetails(
-        Start: r.GetDateTime(3),
-        End: r.GetDateTime(4),
-        SpecialtyName: r.GetString(5),
-        SpecialistName: $"{r.GetString(12)} {r.GetString(13)}",
-        LocationName: r.GetString(6),
-        Address: address,
-        PreparationNote: r.IsDBNull(14) ? null : r.GetString(14));
+        var details = new AppointmentMailDetails(
+            Start: r.GetDateTime(3),
+            End: r.GetDateTime(4),
+            SpecialtyName: r.GetString(5),
+            SpecialistName: $"{r.GetString(12)} {r.GetString(13)}",
+            LocationName: r.GetString(6),
+            Address: address,
+            PreparationNote: r.IsDBNull(14) ? null : r.GetString(14));
 
-    return new AppointmentConfirmationMailDto(
-        r.GetInt32(2), r.GetString(0), r.GetString(1), details);
-}
-
-
-// Fallbacks for when a row is missing in the Setting table
-private const int DefaultChangeCancelNoticeHours = 48;
-
-private sealed record OwnAppointment(
-    int AppointmentId, int PatientId, SpecialistRow Specialist, int SpecialtyId, string SpecialtyName,
-    int LocationId, DateTime Start, int DurationQuarters, int? ReferralTreatmentId,
-    string TreatmentDescription);
-
-private enum AccessDecision { RevokeAutomatically, AskPatient, Keep }
-
-// AC 2.4.1 - 2.4.3: changes are only allowed when the start is further away than
-// Setting 'ChangeCancelNoticeHours'
-private static bool IsOutsideCancellationNotice(DateTime start, int noticeHours) =>
-    start - NowLocal() > TimeSpan.FromHours(noticeHours);
-
-public async Task<int> GetChangeCancelNoticeHoursAsync(int userId, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-    return await ReadChangeCancelNoticeHoursAsync(connection, ct);
-}
-
-private static Task<int> ReadChangeCancelNoticeHoursAsync(SqlConnection conn, CancellationToken ct) =>
-    ReadIntSettingAsync(conn, "ChangeCancelNoticeHours", DefaultChangeCancelNoticeHours, ct);
-
-// Reads a whole number from dbo.Setting.
-// Do not call this while the connection has an open transaction: read settings before BeginTransactionAsync.
-private static async Task<int> ReadIntSettingAsync(
-    SqlConnection conn, string key, int fallback, CancellationToken ct)
-{
-    await using var cmd = new SqlCommand(
-        "SELECT SettingValue FROM dbo.Setting WHERE SettingKey = @key;", conn);
-    cmd.Parameters.AddWithValue("@key", key);
-
-    var result = await cmd.ExecuteScalarAsync(ct);
-    return result != null && int.TryParse(result.ToString(), out var value) && value > 0
-        ? value
-        : fallback;
-}
-
-// ---------------------------------------------------------------- reschedule
-
-public async Task<RescheduleContextDto?> GetRescheduleContextAsync(
-    int userId, int appointmentId, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
-    if (appt is null) return null;
-
-    var noticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
-    var end = appt.Start.AddMinutes(SlotMinutes * appt.DurationQuarters);
-
-    return new RescheduleContextDto(
-        appt.AppointmentId, appt.SpecialtyName, appt.TreatmentDescription,
-        appt.Start, end, appt.DurationQuarters,
-        new SpecialistListItemDto(appt.Specialist.SpecialistId, appt.Specialist.FullName),
-        CanChange: IsOutsideCancellationNotice(appt.Start, noticeHours), NoticeHours: noticeHours);
-}
-
-public async Task<WeekScheduleDto?> GetRescheduleWeekScheduleAsync(
-    int userId, int appointmentId, DateTime? weekStart, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
-    if (appt is null) return null;
-
-    // The appointment itself is ignored, otherwise its own slot (and overlapping neighbours) would look busy
-    return await BuildWeekScheduleAsync(
-        connection, appt.Specialist, appt.LocationId, appt.DurationQuarters,
-        NormalizeWeekStart(weekStart), applyBookingNotice: true, ct,
-        ignoreAppointmentId: appt.AppointmentId);
-}
-
-public async Task<BookingResult> RescheduleAppointmentAsync(
-    int userId, int appointmentId, DateTime startTime, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
-    if (appt is null) return new(BookingStatus.NotFound);
-
-    // AC 2.4.3: the old appointment must be outside the notice period (Setting 'ChangeCancelNoticeHours')
-    var changeNoticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
-    if (!IsOutsideCancellationNotice(appt.Start, changeNoticeHours)) return new(BookingStatus.TooLate);
-
-    var newStart = ToLocal(startTime);
-    var end = newStart + TimeSpan.FromMinutes(SlotMinutes * appt.DurationQuarters);
-
-    // The normal minimum booking notice also applies to the new slot
-    var noticeHours = await GetMinBookingNoticeHoursAsync(connection, ct);
-    if (newStart < NowLocal().AddHours(noticeHours)) return new(BookingStatus.TooSoon);
-
-    // The new start must be a slot the schedule would actually offer
-    var week = await BuildWeekScheduleAsync(
-        connection, appt.Specialist, appt.LocationId, appt.DurationQuarters,
-        NormalizeWeekStart(newStart), applyBookingNotice: true, ct,
-        ignoreAppointmentId: appt.AppointmentId);
-    if (!week.Days.Any(day => day.Slots.Contains(newStart))) return new(BookingStatus.SlotUnavailable);
-
-    await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
-
-    if (!await TryLockSpecialistAsync(connection, tx, appt.Specialist.SpecialistId, ct))
-        return new(BookingStatus.SlotUnavailable);
-
-    // Final overlap check under the lock, again without the appointment itself
-    await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(appt.Specialist.UserId))
-    {
-        var clash =
-            (await LoadAppointmentsAsync(specialistConn, appt.Specialist.SpecialistId, newStart, end, ct, appt.AppointmentId)).Count > 0 ||
-            (await LoadUnavailabilityAsync(specialistConn, appt.Specialist.SpecialistId, newStart, end, ct)).Count > 0;
-        if (clash) return new(BookingStatus.SlotUnavailable);
+        return new AppointmentConfirmationMailDto(
+            r.GetInt32(2), r.GetString(0), r.GetString(1), details);
     }
 
-    // Updating the row frees the old slot and takes the new one in a single step (AC 2.4.2).
-    // EndTime is computed from StartTime and DurationQuarters. The guards stop a double submit
-    // and a change to an appointment that was cancelled in the meantime.
-    await using (var upd = new SqlCommand(@"
+
+    // Fallbacks for when a row is missing in the Setting table
+    private const int DefaultChangeCancelNoticeHours = 48;
+
+    private sealed record OwnAppointment(
+        int AppointmentId, int PatientId, SpecialistRow Specialist, int SpecialtyId, string SpecialtyName,
+        int LocationId, DateTime Start, int DurationQuarters, int? ReferralTreatmentId,
+        string TreatmentDescription);
+
+    private enum AccessDecision { RevokeAutomatically, AskPatient, Keep }
+
+    // AC 2.4.1 - 2.4.3: changes are only allowed when the start is further away than
+    // Setting 'ChangeCancelNoticeHours'
+    private static bool IsOutsideCancellationNotice(DateTime start, int noticeHours) =>
+        start - NowLocal() > TimeSpan.FromHours(noticeHours);
+
+    public async Task<int> GetChangeCancelNoticeHoursAsync(int userId, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+        return await ReadChangeCancelNoticeHoursAsync(connection, ct);
+    }
+
+    private static Task<int> ReadChangeCancelNoticeHoursAsync(SqlConnection conn, CancellationToken ct) =>
+        ReadIntSettingAsync(conn, "ChangeCancelNoticeHours", DefaultChangeCancelNoticeHours, ct);
+
+    // Reads a whole number from dbo.Setting.
+    // Do not call this while the connection has an open transaction: read settings before BeginTransactionAsync.
+    private static async Task<int> ReadIntSettingAsync(
+        SqlConnection conn, string key, int fallback, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(
+            "SELECT SettingValue FROM dbo.Setting WHERE SettingKey = @key;", conn);
+        cmd.Parameters.AddWithValue("@key", key);
+
+        var result = await cmd.ExecuteScalarAsync(ct);
+        return result != null && int.TryParse(result.ToString(), out var value) && value > 0
+            ? value
+            : fallback;
+    }
+
+    // ---------------------------------------------------------------- reschedule
+
+    public async Task<RescheduleContextDto?> GetRescheduleContextAsync(
+        int userId, int appointmentId, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
+        if (appt is null) return null;
+
+        var noticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
+        var end = appt.Start.AddMinutes(SlotMinutes * appt.DurationQuarters);
+
+        return new RescheduleContextDto(
+            appt.AppointmentId, appt.SpecialtyName, appt.TreatmentDescription,
+            appt.Start, end, appt.DurationQuarters,
+            new SpecialistListItemDto(appt.Specialist.SpecialistId, appt.Specialist.FullName),
+            CanChange: IsOutsideCancellationNotice(appt.Start, noticeHours), NoticeHours: noticeHours);
+    }
+
+    public async Task<WeekScheduleDto?> GetRescheduleWeekScheduleAsync(
+        int userId, int appointmentId, DateTime? weekStart, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
+        if (appt is null) return null;
+
+        // The appointment itself is ignored, otherwise its own slot (and overlapping neighbours) would look busy
+        return await BuildWeekScheduleAsync(
+            connection, appt.Specialist, appt.LocationId, appt.DurationQuarters,
+            NormalizeWeekStart(weekStart), applyBookingNotice: true, ct,
+            ignoreAppointmentId: appt.AppointmentId);
+    }
+
+    public async Task<BookingResult> RescheduleAppointmentAsync(
+        int userId, int appointmentId, DateTime startTime, CancellationToken ct)
+    {
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+
+        var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
+        if (appt is null) return new(BookingStatus.NotFound);
+
+        // AC 2.4.3: the old appointment must be outside the notice period (Setting 'ChangeCancelNoticeHours')
+        var changeNoticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
+        if (!IsOutsideCancellationNotice(appt.Start, changeNoticeHours)) return new(BookingStatus.TooLate);
+
+        var newStart = ToLocal(startTime);
+        var end = newStart + TimeSpan.FromMinutes(SlotMinutes * appt.DurationQuarters);
+
+        // The normal minimum booking notice also applies to the new slot
+        var noticeHours = await GetMinBookingNoticeHoursAsync(connection, ct);
+        if (newStart < NowLocal().AddHours(noticeHours)) return new(BookingStatus.TooSoon);
+
+        // The new start must be a slot the schedule would actually offer
+        var week = await BuildWeekScheduleAsync(
+            connection, appt.Specialist, appt.LocationId, appt.DurationQuarters,
+            NormalizeWeekStart(newStart), applyBookingNotice: true, ct,
+            ignoreAppointmentId: appt.AppointmentId);
+        if (!week.Days.Any(day => day.Slots.Contains(newStart))) return new(BookingStatus.SlotUnavailable);
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+
+        if (!await TryLockSpecialistAsync(connection, tx, appt.Specialist.SpecialistId, ct))
+            return new(BookingStatus.SlotUnavailable);
+
+        // Final overlap check under the lock, again without the appointment itself
+        await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(appt.Specialist.UserId))
+        {
+            var clash =
+                (await LoadAppointmentsAsync(specialistConn, appt.Specialist.SpecialistId, newStart, end, ct, appt.AppointmentId)).Count > 0 ||
+                (await LoadUnavailabilityAsync(specialistConn, appt.Specialist.SpecialistId, newStart, end, ct)).Count > 0;
+            if (clash) return new(BookingStatus.SlotUnavailable);
+        }
+
+        // Updating the row frees the old slot and takes the new one in a single step (AC 2.4.2).
+        // EndTime is computed from StartTime and DurationQuarters. The guards stop a double submit
+        // and a change to an appointment that was cancelled in the meantime.
+        await using (var upd = new SqlCommand(@"
 UPDATE Appointment
 SET StartTime = @StartTime
 WHERE AppointmentId = @AppointmentId
   AND Status = 'Not completed'
   AND CancelledAt IS NULL;", connection, tx))
-    {
-        upd.Parameters.AddWithValue("@StartTime", newStart);
-        upd.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
-        if (await upd.ExecuteNonQueryAsync(ct) != 1) return new(BookingStatus.NotFound);
+        {
+            upd.Parameters.AddWithValue("@StartTime", newStart);
+            upd.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
+            if (await upd.ExecuteNonQueryAsync(ct) != 1) return new(BookingStatus.NotFound);
+        }
+
+        await tx.CommitAsync(ct);
+
+        return new(BookingStatus.Created, new AppointmentCreatedDto(
+            appt.AppointmentId, newStart, end, appt.Specialist.SpecialistId, appt.Specialist.FullName));
     }
 
-    await tx.CommitAsync(ct);
+    // ---------------------------------------------------------------- cancel
 
-    return new(BookingStatus.Created, new AppointmentCreatedDto(
-        appt.AppointmentId, newStart, end, appt.Specialist.SpecialistId, appt.Specialist.FullName));
-}
-
-// ---------------------------------------------------------------- cancel
-
-// Cancellation by the patient themselves. Specialists and administrative staff keep using their own
-// cancel method (CancelAppointmentResult), which also sends the cancellation e-mail.
-public async Task<CancelResult> CancelOwnAppointmentAsync(
-    int userId, int appointmentId, bool revokeAccessRequested, CancellationToken ct)
-{
-    await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-
-    var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
-    if (appt is null) return new(CancelStatus.NotFound);
-
-    // AC 2.4.3: no cancelling within the notice period (Setting 'ChangeCancelNoticeHours')
-    var changeNoticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
-    if (!IsOutsideCancellationNotice(appt.Start, changeNoticeHours)) return new(CancelStatus.TooLate);
-
-    await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
-
-    // AC 2.4.1: setting CancelledAt frees the slot, because the availability queries filter on it.
-    // The guard blocks a double cancel.
-    await using (var cancel = new SqlCommand(@"
-UPDATE Appointment
-SET Status = 'Cancelled', CancelledAt = dbo.GetLocalTime(), CancelledByUserId = @UserId
-WHERE AppointmentId = @AppointmentId
-  AND Status = 'Not completed'
-  AND CancelledAt IS NULL;", connection, tx))
+    // Cancellation by the patient themselves. Specialists and administrative staff keep using their own
+    // cancel method (CancelAppointmentResult), which also sends the cancellation e-mail.
+    public async Task<CancelResult> CancelOwnAppointmentAsync(
+        int userId, int appointmentId, bool revokeAccessRequested, CancellationToken ct)
     {
-        cancel.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
-        cancel.Parameters.AddWithValue("@UserId", userId);
-        if (await cancel.ExecuteNonQueryAsync(ct) != 1) return new(CancelStatus.NotFound);
-    }
+        await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
 
-    // AC 2.4.4: record access, decided on the server so the client cannot skip the rule
-    var decision = await GetAccessDecisionAsync(connection, tx, appt, ct);
-    var revoke = decision switch
-    {
-        AccessDecision.RevokeAutomatically => true,
-        AccessDecision.AskPatient => revokeAccessRequested, // only when the patient explicitly chose it
-        _ => false
-    };
+        var appt = await LoadOwnAppointmentAsync(connection, userId, appointmentId, ct);
+        if (appt is null)
+        {
+            // Distinguish "does not exist" from "exists but can no longer be cancelled"
+            return await OwnAppointmentExistsAsync(connection, userId, appointmentId, ct)
+                ? new(CancelStatus.NotCancellable)
+                : new(CancelStatus.NotFound);
+        }
 
-    if (revoke)
-    {
-        await using var rev = new SqlCommand(@"
+        // AC 2.4.3: no cancelling within the notice period (Setting 'ChangeCancelNoticeHours')
+        var changeNoticeHours = await ReadChangeCancelNoticeHoursAsync(connection, ct);
+        if (!IsOutsideCancellationNotice(appt.Start, changeNoticeHours)) return new(CancelStatus.TooLate);
+
+        await using var tx = (SqlTransaction)await connection.BeginTransactionAsync(ct);
+
+        // AC 2.4.1: setting CancelledAt frees the slot, because the availability queries filter on it.
+        // The guard blocks a double cancel.
+        await using (var cancel = new SqlCommand(@"
+            UPDATE Appointment
+            SET Status = 'Cancelled', CancelledAt = dbo.GetLocalTime(), CancelledByUserId = @UserId
+            WHERE AppointmentId = @AppointmentId
+            AND Status = 'Not completed'
+            AND CancelledAt IS NULL;", connection, tx))
+        {
+            cancel.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
+            cancel.Parameters.AddWithValue("@UserId", userId);
+            if (await cancel.ExecuteNonQueryAsync(ct) != 1) return new(CancelStatus.NotCancellable);
+        }
+
+        // AC 2.4.4: record access, decided on the server so the client cannot skip the rule
+        var decision = await GetAccessDecisionAsync(connection, tx, appt, ct);
+        var revoke = decision switch
+        {
+            AccessDecision.RevokeAutomatically => true,
+            AccessDecision.AskPatient => revokeAccessRequested, // only when the patient explicitly chose it
+            _ => false
+        };
+
+        if (revoke)
+        {
+            await using var rev = new SqlCommand(@"
 UPDATE dbo.RecordAccess
 SET RevokedAt = dbo.GetLocalTime()
 WHERE PatientId = @PatientId AND UserId = @UserId AND RevokedAt IS NULL;", connection, tx);
-        rev.Parameters.AddWithValue("@PatientId", appt.PatientId);
-        rev.Parameters.AddWithValue("@UserId", appt.Specialist.UserId);
-        await rev.ExecuteNonQueryAsync(ct);
-    }
+            rev.Parameters.AddWithValue("@PatientId", appt.PatientId);
+            rev.Parameters.AddWithValue("@UserId", appt.Specialist.UserId);
+            await rev.ExecuteNonQueryAsync(ct);
+        }
 
-    // The trigger reopens an eligible treatment and updates its deadline atomically.
-    var reopened = false;
-    if (appt.ReferralTreatmentId is int referralTreatmentId)
-    {
-        await using var treatment = new SqlCommand("""
+        // The trigger reopens an eligible treatment and updates its deadline atomically.
+        var reopened = false;
+        if (appt.ReferralTreatmentId is int referralTreatmentId)
+        {
+            await using var treatment = new SqlCommand("""
             SELECT 1
             FROM dbo.ReferralTreatment rt
             JOIN dbo.Referral r ON r.ReferralId = rt.ReferralId
@@ -843,23 +849,23 @@ WHERE PatientId = @PatientId AND UserId = @UserId AND RevokedAt IS NULL;", conne
               AND rt.Status = 'Open'
               AND r.ExpiresAt > dbo.GetLocalTime();
             """, connection, tx);
-        treatment.Parameters.AddWithValue("@ReferralTreatmentId", referralTreatmentId);
-        reopened = await treatment.ExecuteScalarAsync(ct) is not null;
+            treatment.Parameters.AddWithValue("@ReferralTreatmentId", referralTreatmentId);
+            reopened = await treatment.ExecuteScalarAsync(ct) is not null;
+        }
+
+        await tx.CommitAsync(ct);
+
+        return new(CancelStatus.Cancelled, AccessRevoked: revoke, TreatmentReopened: reopened);
     }
 
-    await tx.CommitAsync(ct);
-
-    return new(CancelStatus.Cancelled, AccessRevoked: revoke, TreatmentReopened: reopened);
-}
-
-// The overview endpoint that fills actions.asksRevokeAccess / revokesAccessAutomatically should use
-// the same rule, so the dialog and the server never disagree.
-private static async Task<AccessDecision> GetAccessDecisionAsync(
-    SqlConnection conn, SqlTransaction tx, OwnAppointment appt, CancellationToken ct)
-{
-    // The appointment that is being cancelled is already marked as cancelled in this transaction,
-    // but it is excluded explicitly as well.
-    const string sql = @"
+    // The overview endpoint that fills actions.asksRevokeAccess / revokesAccessAutomatically should use
+    // the same rule, so the dialog and the server never disagree.
+    private static async Task<AccessDecision> GetAccessDecisionAsync(
+        SqlConnection conn, SqlTransaction tx, OwnAppointment appt, CancellationToken ct)
+    {
+        // The appointment that is being cancelled is already marked as cancelled in this transaction,
+        // but it is excluded explicitly as well.
+        const string sql = @"
 SELECT
     (SELECT COUNT(*) FROM Appointment o
      WHERE o.PatientId = @PatientId AND o.SpecialistId = @SpecialistId
@@ -870,44 +876,44 @@ SELECT
        AND o.AppointmentId <> @AppointmentId AND o.CancelledAt IS NULL
        AND o.Status = 'Not completed') AS UpcomingCount;";
 
-    await using var cmd = new SqlCommand(sql, conn, tx);
-    cmd.Parameters.AddWithValue("@PatientId", appt.PatientId);
-    cmd.Parameters.AddWithValue("@SpecialistId", appt.Specialist.SpecialistId);
-    cmd.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
+        await using var cmd = new SqlCommand(sql, conn, tx);
+        cmd.Parameters.AddWithValue("@PatientId", appt.PatientId);
+        cmd.Parameters.AddWithValue("@SpecialistId", appt.Specialist.SpecialistId);
+        cmd.Parameters.AddWithValue("@AppointmentId", appt.AppointmentId);
 
-    await using var reader = await cmd.ExecuteReaderAsync(ct);
-    await reader.ReadAsync(ct);
-    var past = reader.GetInt32(0);
-    var upcoming = reader.GetInt32(1);
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        await reader.ReadAsync(ct);
+        var past = reader.GetInt32(0);
+        var upcoming = reader.GetInt32(1);
 
-    if (past > 0) return AccessDecision.AskPatient;          // earlier appointments: patient chooses
-    if (upcoming > 0) return AccessDecision.Keep;            // another appointment is still planned: active relation
-    return AccessDecision.RevokeAutomatically;               // first and only appointment: revoke directly
-}
+        if (past > 0) return AccessDecision.AskPatient;          // earlier appointments: patient chooses
+        if (upcoming > 0) return AccessDecision.Keep;            // another appointment is still planned: active relation
+        return AccessDecision.RevokeAutomatically;               // first and only appointment: revoke directly
+    }
 
-// Same lock as in BookAsync. You can replace the inline block in BookAsync with a call to this method.
-private static async Task<bool> TryLockSpecialistAsync(
-    SqlConnection connection, SqlTransaction tx, int specialistId, CancellationToken ct)
-{
-    await using var lockCmd = new SqlCommand("sp_getapplock", connection, tx)
+    // Same lock as in BookAsync. You can replace the inline block in BookAsync with a call to this method.
+    private static async Task<bool> TryLockSpecialistAsync(
+        SqlConnection connection, SqlTransaction tx, int specialistId, CancellationToken ct)
     {
-        CommandType = CommandType.StoredProcedure
-    };
-    lockCmd.Parameters.AddWithValue("@Resource", $"book-specialist-{specialistId}");
-    lockCmd.Parameters.AddWithValue("@LockMode", "Exclusive");
-    lockCmd.Parameters.AddWithValue("@LockOwner", "Transaction");
-    lockCmd.Parameters.AddWithValue("@LockTimeout", 5000);
-    var ret = new SqlParameter { Direction = ParameterDirection.ReturnValue, SqlDbType = SqlDbType.Int };
-    lockCmd.Parameters.Add(ret);
-    await lockCmd.ExecuteNonQueryAsync(ct);
-    return (int)ret.Value >= 0;
-}
+        await using var lockCmd = new SqlCommand("sp_getapplock", connection, tx)
+        {
+            CommandType = CommandType.StoredProcedure
+        };
+        lockCmd.Parameters.AddWithValue("@Resource", $"book-specialist-{specialistId}");
+        lockCmd.Parameters.AddWithValue("@LockMode", "Exclusive");
+        lockCmd.Parameters.AddWithValue("@LockOwner", "Transaction");
+        lockCmd.Parameters.AddWithValue("@LockTimeout", 5000);
+        var ret = new SqlParameter { Direction = ParameterDirection.ReturnValue, SqlDbType = SqlDbType.Int };
+        lockCmd.Parameters.Add(ret);
+        await lockCmd.ExecuteNonQueryAsync(ct);
+        return (int)ret.Value >= 0;
+    }
 
-// Loads an appointment of the logged-in patient that can still be changed
-private static async Task<OwnAppointment?> LoadOwnAppointmentAsync(
-    SqlConnection conn, int userId, int appointmentId, CancellationToken ct)
-{
-    const string sql = @"
+    // Loads an appointment of the logged-in patient that can still be changed
+    private static async Task<OwnAppointment?> LoadOwnAppointmentAsync(
+        SqlConnection conn, int userId, int appointmentId, CancellationToken ct)
+    {
+        const string sql = @"
 SELECT a.AppointmentId, a.PatientId, s.SpecialistId, s.UserId, su.FirstName + ' ' + su.LastName,
        sp.SpecialtyId, sp.[Name], sp.LocationId, a.StartTime, a.DurationQuarters,
        a.ReferralTreatmentId, tc.[Description]
@@ -923,72 +929,72 @@ WHERE a.AppointmentId = @AppointmentId
   AND a.Status = 'Not completed'
   AND a.CancelledAt IS NULL;";
 
-    await using var cmd = new SqlCommand(sql, conn);
-    cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
-    cmd.Parameters.AddWithValue("@UserId", userId);
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
+        cmd.Parameters.AddWithValue("@UserId", userId);
 
-    await using var reader = await cmd.ExecuteReaderAsync(ct);
-    if (!await reader.ReadAsync(ct)) return null;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        if (!await reader.ReadAsync(ct)) return null;
 
-    return new OwnAppointment(
-        reader.GetInt32(0), reader.GetInt32(1),
-        new SpecialistRow(reader.GetInt32(2), reader.GetInt32(3), reader.GetString(4)),
-        reader.GetInt32(5), reader.GetString(6), reader.GetInt32(7),
-        reader.GetDateTime(8), reader.GetInt32(9),
-        reader.IsDBNull(10) ? null : reader.GetInt32(10),
-        reader.IsDBNull(11) ? "" : reader.GetString(11));
-}
-
-// ------------------------------------------------------------------ 2. Replace these three existing members
-
-// 2a. BuildWeekScheduleAsync: new optional parameter, passed on to LoadAppointmentsAsync.
-//     Only the signature and the LoadAppointmentsAsync line change, the rest stays as it was.
-private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
-    SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
-    DateTime from, bool applyBookingNotice, CancellationToken ct, int? ignoreAppointmentId = null)
-{
-    var to = from.AddDays(7);
-    var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
-
-    // Appointments of other patients are not visible to the caller, so read them
-    // through the specialist's own connection (read-only).
-    var busy = new List<(DateTime Start, DateTime End)>();
-    await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
-    {
-        busy.AddRange(await LoadAppointmentsAsync(
-            specialistConn, specialist.SpecialistId, from, to, ct, ignoreAppointmentId));
-        busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
+        return new OwnAppointment(
+            reader.GetInt32(0), reader.GetInt32(1),
+            new SpecialistRow(reader.GetInt32(2), reader.GetInt32(3), reader.GetString(4)),
+            reader.GetInt32(5), reader.GetString(6), reader.GetInt32(7),
+            reader.GetDateTime(8), reader.GetInt32(9),
+            reader.IsDBNull(10) ? null : reader.GetInt32(10),
+            reader.IsDBNull(11) ? "" : reader.GetString(11));
     }
 
-    // The minimum notice only applies to online booking by patients, not to specialists
-    var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
-    var earliestBookable = NowLocal().AddHours(noticeHours);
+    // ------------------------------------------------------------------ 2. Replace these three existing members
 
-    var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
-    var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
-
-    var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
-    var calendarChecked = status == CalendarLookupStatus.Ok;
-    if (calendarChecked)
+    // 2a. BuildWeekScheduleAsync: new optional parameter, passed on to LoadAppointmentsAsync.
+    //     Only the signature and the LoadAppointmentsAsync line change, the rest stays as it was.
+    private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
+        SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
+        DateTime from, bool applyBookingNotice, CancellationToken ct, int? ignoreAppointmentId = null)
     {
-        foreach (var (start, end) in periods)
+        var to = from.AddDays(7);
+        var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
+
+        // Appointments of other patients are not visible to the caller, so read them
+        // through the specialist's own connection (read-only).
+        var busy = new List<(DateTime Start, DateTime End)>();
+        await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
         {
-            busy.Add((
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
-                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
+            busy.AddRange(await LoadAppointmentsAsync(
+                specialistConn, specialist.SpecialistId, from, to, ct, ignoreAppointmentId));
+            busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
         }
+
+        // The minimum notice only applies to online booking by patients, not to specialists
+        var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
+        var earliestBookable = NowLocal().AddHours(noticeHours);
+
+        var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
+        var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
+
+        var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
+        var calendarChecked = status == CalendarLookupStatus.Ok;
+        if (calendarChecked)
+        {
+            foreach (var (start, end) in periods)
+            {
+                busy.Add((
+                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
+                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
+            }
+        }
+
+        var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
+        return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days);
     }
 
-    var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
-    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days);
-}
-
-// 2b. LoadAppointmentsAsync: optional appointment to ignore
-private static Task<List<(DateTime Start, DateTime End)>> LoadAppointmentsAsync(
-    SqlConnection conn, int specialistId, DateTime from, DateTime to, CancellationToken ct,
-    int? ignoreAppointmentId = null)
-{
-    const string sql = @"
+    // 2b. LoadAppointmentsAsync: optional appointment to ignore
+    private static Task<List<(DateTime Start, DateTime End)>> LoadAppointmentsAsync(
+        SqlConnection conn, int specialistId, DateTime from, DateTime to, CancellationToken ct,
+        int? ignoreAppointmentId = null)
+    {
+        const string sql = @"
 SELECT StartTime, EndTime
 FROM Appointment
 WHERE SpecialistId = @SpecialistId
@@ -996,25 +1002,39 @@ WHERE SpecialistId = @SpecialistId
   AND (@IgnoreAppointmentId IS NULL OR AppointmentId <> @IgnoreAppointmentId)
   AND StartTime < @To AND EndTime > @From;";
 
-    return ReadPeriodsAsync(conn, sql, specialistId, from, to, ct,
-        cmd => cmd.Parameters.AddWithValue("@IgnoreAppointmentId", (object?)ignoreAppointmentId ?? DBNull.Value));
-}
+        return ReadPeriodsAsync(conn, sql, specialistId, from, to, ct,
+            cmd => cmd.Parameters.AddWithValue("@IgnoreAppointmentId", (object?)ignoreAppointmentId ?? DBNull.Value));
+    }
 
-// 2c. ReadPeriodsAsync: optional hook to add extra parameters
-private static async Task<List<(DateTime Start, DateTime End)>> ReadPeriodsAsync(
-    SqlConnection conn, string sql, int specialistId, DateTime from, DateTime to, CancellationToken ct,
-    Action<SqlCommand>? configure = null)
-{
-    await using var cmd = new SqlCommand(sql, conn);
-    cmd.Parameters.AddWithValue("@SpecialistId", specialistId);
-    cmd.Parameters.AddWithValue("@From", from);
-    cmd.Parameters.AddWithValue("@To", to);
-    configure?.Invoke(cmd);
+    // 2c. ReadPeriodsAsync: optional hook to add extra parameters
+    private static async Task<List<(DateTime Start, DateTime End)>> ReadPeriodsAsync(
+        SqlConnection conn, string sql, int specialistId, DateTime from, DateTime to, CancellationToken ct,
+        Action<SqlCommand>? configure = null)
+    {
+        await using var cmd = new SqlCommand(sql, conn);
+        cmd.Parameters.AddWithValue("@SpecialistId", specialistId);
+        cmd.Parameters.AddWithValue("@From", from);
+        cmd.Parameters.AddWithValue("@To", to);
+        configure?.Invoke(cmd);
 
-    var list = new List<(DateTime, DateTime)>();
-    await using var reader = await cmd.ExecuteReaderAsync(ct);
-    while (await reader.ReadAsync(ct))
-        list.Add((reader.GetDateTime(0), reader.GetDateTime(1)));
-    return list;
-}
+        var list = new List<(DateTime, DateTime)>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            list.Add((reader.GetDateTime(0), reader.GetDateTime(1)));
+        return list;
+    }
+
+    // Only checks ownership, so other patients' appointments still look like "not found"
+    private static async Task<bool> OwnAppointmentExistsAsync(
+        SqlConnection conn, int userId, int appointmentId, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand(@"
+            SELECT 1
+            FROM Appointment a
+            JOIN Patient p ON p.PatientId = a.PatientId
+            WHERE a.AppointmentId = @AppointmentId AND p.UserId = @UserId;", conn);
+        cmd.Parameters.AddWithValue("@AppointmentId", appointmentId);
+        cmd.Parameters.AddWithValue("@UserId", userId);
+        return await cmd.ExecuteScalarAsync(ct) is not null;
+    }
 }

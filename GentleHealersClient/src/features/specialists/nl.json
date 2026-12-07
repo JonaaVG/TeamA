@@ -16,6 +16,7 @@
       "denied": "De koppeling is niet gelukt: er is geen toestemming gegeven.",
       "failed": "De koppeling is niet gelukt. Probeer het later opnieuw."
     },
-    "disconnectLink": "Koppeling intrekken in Google-account"
+    "disconnectLink": "Koppeling intrekken in Google-account",
+    "expiredWarning": "Je Google Agenda-koppeling is niet meer actief. Patiënten kunnen daardoor geen tijdsloten bij je boeken. Koppel je agenda opnieuw om weer beschikbaar te zijn."
   }
 }
