@@ -69,7 +69,8 @@ namespace GentleHealersApi.DTOs.Appointment
     {
         Cancelled,
         NotFound,
-        TooLate
+        TooLate,
+        NotCancellable
     }
 
     // Result of a cancellation by the patient themselves (no e-mail is sent, so no contact details needed)

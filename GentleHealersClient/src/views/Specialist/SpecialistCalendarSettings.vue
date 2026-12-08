@@ -1,8 +1,9 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CalendarDays } from 'lucide-vue-next'
+import { CalendarDays, ExternalLink } from 'lucide-vue-next'
 import nl from '@/features/specialists/nl.json'
+import { useToast } from '@/features/shared/useToast'
 import {
   getGoogleCalendarStatus,
   startGoogleCalendarConnect,
@@ -11,6 +12,7 @@ import {
 const t = nl.googleCalendar
 const route = useRoute()
 const router = useRouter()
+const { showToast } = useToast()
 
 const status = ref(null)
 const loading = ref(true)
@@ -20,6 +22,11 @@ const notice = ref(null) // { type: 'success' | 'error', text }
 async function loadStatus() {
   try {
     status.value = await getGoogleCalendarStatus()
+
+    // The connection is no longer working: tell the specialist right away
+    if (status.value.needsReconnect) {
+      showToast(t.expiredWarning, 'warning', 15000)
+    }
   } catch {
     error.value = t.loadError
   } finally {
@@ -86,7 +93,7 @@ onMounted(async () => {
             rel="noopener noreferrer"
             class="inline-flex items-center gap-1.5 text-sm text-slate-600 underline hover:text-slate-900"
           >
-            {{ t.disconnectLink}}
+            {{ t.disconnectLink }}
             <ExternalLink class="h-3.5 w-3.5" />
           </a>
         </div>

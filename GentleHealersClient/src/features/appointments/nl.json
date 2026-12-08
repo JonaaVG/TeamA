@@ -47,9 +47,9 @@
       "planFollowUpFor": "Vervolgafspraak plannen na afspraak: {when}"
     },
     "cancelBlocked": {
-      "Within48Hours": {
-        "patient": "Binnen 48 uur voor de afspraak kun je niet meer annuleren of verzetten. Kom je niet opdagen, dan ontvang je een rekening.",
-        "specialist": "Binnen 48 uur voor de afspraak kun je zelf niet annuleren. Neem contact op met een administratief medewerker."
+      "WithinNotice": {
+        "patient": "Binnen {hours} uur voor de afspraak kun je niet meer annuleren of verzetten. Kom je niet opdagen, dan ontvang je een rekening.",
+        "specialist": "Binnen {hours} uur voor de afspraak kun je zelf niet annuleren. Neem contact op met een administratief medewerker."
       }
     },
     "cancelDialog": {
@@ -66,7 +66,8 @@
       "cancelErrors": {
         "TooLate": "Annuleren kan alleen tot {hours} uur voor de starttijd. Komt u niet opdagen, dan ontvangt u een rekening.",
         "NotFound": "Deze afspraak bestaat niet meer of is al geannuleerd.",
-        "Unknown": "Het annuleren is niet gelukt. Probeer het later opnieuw."
+        "Unknown": "Het annuleren is niet gelukt. Probeer het later opnieuw.",
+        "NotCancellable": "Deze afspraak kan niet meer worden geannuleerd, omdat hij al is afgerond of geannuleerd."
       }
     },
     "statusDialog": {

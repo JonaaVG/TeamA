@@ -173,7 +173,9 @@ namespace GentleHealersApi.Controllers
                     accessRevoked = result.AccessRevoked,
                     treatmentReopened = result.TreatmentReopened
                 }),
-                _ => NotFound()
+                CancelStatus.NotCancellable => Conflict(new { code = "NotCancellable" }),
+                // Always return a code, so the client never has to fall back to the generic message
+                _ => NotFound(new { code = "NotFound" })
             };
         }
 
