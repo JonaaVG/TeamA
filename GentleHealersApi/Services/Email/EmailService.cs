@@ -26,11 +26,23 @@ namespace GentleHealersApi.Services.Email
             message.Subject = subject;
             message.Body = new BodyBuilder { HtmlBody = html, TextBody = text }.ToMessageBody();
 
-            using var client = new SmtpClient();
-            await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, SecureSocketOptions.StartTls, cancellationToken);
-            await client.AuthenticateAsync(_settings.Username, _settings.AppPassword, cancellationToken);
-            await client.SendAsync(FormatOptions.Default, message, cancellationToken);
-            await client.DisconnectAsync(true, cancellationToken);
+            const int maxAttempts = 3;
+            for (var attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                using var client = new SmtpClient { Timeout = 15_000 };
+                try
+                {
+                    await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, SecureSocketOptions.StartTls, cancellationToken);
+                    await client.AuthenticateAsync(_settings.Username, _settings.AppPassword, cancellationToken);
+                    await client.SendAsync(FormatOptions.Default, message, cancellationToken);
+                    await client.DisconnectAsync(true, cancellationToken);
+                    return;
+                }
+                catch (IOException) when (attempt < maxAttempts && !cancellationToken.IsCancellationRequested)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(attempt), cancellationToken);
+                }
+            }
         }
     }
 }

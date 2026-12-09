@@ -7,11 +7,14 @@
 
     <!-- Live region for success messages -->
     <div role="status" aria-live="polite" aria-atomic="true">
+      <p v-if="isLoading" class="text-slate-500">{{ t.loading }}</p>
+      <p v-else-if="!loadError && !accounts.length" class="text-slate-500">{{ t.empty }}</p>
       <p v-if="feedback.type === 'success'" class="mb-4 text-green-800">{{ feedback.text }}</p>
     </div>
-    <p v-if="feedback.type === 'error'" role="alert" class="mb-4 text-red-700">{{ feedback.text }}</p>
-    <p v-if="loadError" role="alert" class="mb-4 text-red-700">{{ loadError }}</p>
-
+    <div role="alert" aria-atomic="true">
+      <p v-if="feedback.type === 'error'" class="mb-4 text-red-700">{{ feedback.text }}</p>
+      <p v-if="loadError" class="mb-4 text-red-700">{{ loadError }}</p>
+    </div>
     <p v-if="isLoading" class="text-slate-500">{{ t.loading }}</p>
 
     <p v-else-if="!loadError && !accounts.length" class="text-slate-500">{{ t.empty }}</p>
@@ -39,15 +42,12 @@
               {{ a.lastActivationSentAt ? formatDate(a.lastActivationSentAt) : t.never }}
             </td>
             <td class="p-3">
-              <button
-                type="button"
-                :disabled="isSending(a.userId)"
-                :aria-label="getResendAriaLabel(a)"
-                class="inline-flex items-center gap-2 rounded-lg bg-blue-950 px-3 py-2 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-50"
-                @click="resend(a)"
-              >
+              <button type="button" :aria-disabled="isSending(a.userId)" :aria-label="getResendAriaLabel(a)" class="inline-flex items-center gap-2 rounded-lg bg-blue-950 px-3 py-2 text-sm font-bold text-white hover:bg-blue-900
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-950
+         aria-disabled:cursor-not-allowed aria-disabled:opacity-50" @click="resend(a)">
                 <MailPlus class="size-4" aria-hidden="true" />
-                <span aria-hidden="true">{{ isSending(a.userId) ? t.resending : t.resend }}</span>
+                <!-- No aria-hidden here: the visible text must be part of the accessible name -->
+                <span>{{ isSending(a.userId) ? t.resending : t.resend }}</span>
               </button>
             </td>
           </tr>
@@ -58,7 +58,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { MailPlus } from 'lucide-vue-next'
 import api from '@/services/api'
 import nl from '@/features/accountActivation/nl.json'
@@ -77,10 +77,19 @@ const isSending = (userId) => sendingIds.value.includes(userId)
 const formatDate = (value) =>
   new Date(value).toLocaleString('nl-NL', { dateStyle: 'short', timeStyle: 'short' })
 
-const getResendAriaLabel = (account) =>
-  t.resendAriaLabel
-    .replace('{name}', `${account.firstName} ${account.lastName}`.trim())
-    .replace('{email}', account.email)
+  const restoreFocusIfLost = async () => {
+  await nextTick()
+  if (document.activeElement === document.body) {
+    document.getElementById('page-title')?.focus()
+  }
+}
+const getResendAriaLabel = (account) => {
+  const name = `${account.firstName} ${account.lastName}`.trim()
+  return isSending(account.userId)
+    ? `${t.resending} ${name}`
+    : t.resendAriaLabel.replace('{name}', name).replace('{email}', account.email)
+}
+
 
 const fetchAccounts = async ({ silent = false } = {}) => {
   if (!silent) isLoading.value = true
@@ -89,7 +98,8 @@ const fetchAccounts = async ({ silent = false } = {}) => {
     const response = await api.get('/account-activation/pending')
     accounts.value = response.data
   } catch (error) {
-    accounts.value = []
+    // Keep the old list on a silent refresh, so a successful resend does not wipe the page
+    if (!silent) accounts.value = []
     loadError.value = t.errors.load
   } finally {
     isLoading.value = false
@@ -109,9 +119,9 @@ const resend = async (account) => {
   } catch (error) {
     const status = error.response?.status
     if (status === 409) {
-      // Account was activated in the meantime: show the message and refresh the list
       feedback.value = { type: 'error', text: t.errors.alreadyActive }
       await fetchAccounts({ silent: true })
+      await restoreFocusIfLost()
     } else if (status === 403) {
       feedback.value = { type: 'error', text: t.errors.forbidden }
     } else if (status === 502) {
