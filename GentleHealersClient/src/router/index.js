@@ -200,7 +200,49 @@ const routes = [
       roles: ['SystemAdministrator'],
     }
   },
-
+  // Medicine And Allergy Management
+  {
+    // Simple patient record page: medications and allergies
+    path: '/patienten/:patientId/dossierdummy',
+    name: 'patient-record',
+    component: () => import('../views/Patient/DummyPatientRecordPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner', 'Nurse', 'Specialist'] },
+    props: (route) => ({ patientId: Number(route.params.patientId) }),
+  },
+  {
+    path: '/patienten/:patientId/dossier/medicatie/nieuw',
+    name: 'patient-medication-add',
+    component: () => import('../views/Patient/PatientMedicationFormPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner'] },
+    props: (route) => ({ patientId: Number(route.params.patientId) }),
+  },
+  {
+    path: '/patienten/:patientId/dossier/medicatie/:medicationId/wijzigen',
+    name: 'patient-medication-edit',
+    component: () => import('../views/Patient/PatientMedicationFormPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner'] },
+    props: (route) => ({
+      patientId: Number(route.params.patientId),
+      medicationId: Number(route.params.medicationId),
+    }),
+  },
+  {
+    path: '/patienten/:patientId/dossier/allergie/nieuw',
+    name: 'patient-allergy-add',
+    component: () => import('../views/Patient/PatientAllergyFormPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner'] },
+    props: (route) => ({ patientId: Number(route.params.patientId) }),
+  },
+  {
+    path: '/patienten/:patientId/dossier/allergie/:allergyId/wijzigen',
+    name: 'patient-allergy-edit',
+    component: () => import('../views/Patient/PatientAllergyFormPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner'] },
+    props: (route) => ({
+      patientId: Number(route.params.patientId),
+      allergyId: Number(route.params.allergyId),
+    }),
+  },
   {
     path: '/access-denied',
     name: 'accessDenied',

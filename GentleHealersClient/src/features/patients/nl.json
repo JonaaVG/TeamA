@@ -53,7 +53,8 @@
     "add": "Toevoegen",
     "refer": "Doorverwijzen",
     "referralOverview": "Doorverwijzingen",
-    "appointments": "Afspraken"
+    "appointments": "Afspraken",
+    "record": "Dossier"
   },
   "referrals": {
     "title": "Doorverwijzingen",
@@ -172,5 +173,101 @@
     "SpecialistUnavailable": "De specialist is op dit tijdstip niet beschikbaar.",
     "SourceAppointmentNotCompleted": "Een vervolgafspraak kan pas na een afgeronde afspraak.",
     "Unknown": "Het inplannen is niet gelukt. Probeer het opnieuw."
+  },
+  "record": {
+    "title": "Medisch dossier"
+  },
+  "medication": {
+    "heading": "Medicijnen",
+    "loading": "Medicijnen laden...",
+    "empty": "Er zijn nog geen medicijnen vastgelegd.",
+    "colName": "Medicijn",
+    "colDosage": "Dosering",
+    "colFrequency": "Frequentie",
+    "colActive": "Actief",
+    "yes": "Ja",
+    "no": "Nee",
+    "colStoppedAt": "Gestopt op",
+    "colPrescribedAt": "Voorgeschreven op",
+    "colActions": "Acties",
+    "editButton": "Wijzigen",
+    "removeButton": "Verwijderen",
+    "addButton": "Medicijn toevoegen",
+    "editLabel": "Wijzig medicijn {name}",
+    "removeLabel": "Verwijder medicijn {name}",
+    "confirmQuestion": "Weet je het zeker?",
+    "confirmYes": "Ja, verwijderen",
+    "confirmNo": "Annuleren",
+    "removed": "Medicijn verwijderd.",
+    "errors": {
+      "load": "De medicijnen konden niet worden geladen.",
+      "remove": "Het medicijn kon niet worden verwijderd."
+    },
+    "form": {
+      "addTitle": "Medicijn toevoegen",
+      "editTitle": "Medicijn wijzigen",
+      "nameLabel": "Medicijn",
+      "dosageLabel": "Dosering",
+      "frequencyLabel": "Frequentie",
+      "activeLabel": "Actief",
+      "save": "Opslaan",
+      "saving": "Opslaan...",
+      "cancel": "Annuleren",
+      "added": "Medicijn toegevoegd.",
+      "updated": "Medicijn gewijzigd.",
+      "errors": {
+        "required": "Vul medicijn, dosering en frequentie in.",
+        "generic": "Het medicijn kon niet worden opgeslagen."
+      }
+    }
+  },
+  "allergy": {
+    "heading": "Allergieën",
+    "loading": "Allergieën laden...",
+    "empty": "Er zijn nog geen allergieën vastgelegd.",
+    "colSubstance": "Stof",
+    "colSeverity": "Ernst",
+    "colRegisteredAt": "Geregistreerd op",
+    "colActions": "Acties",
+    "noSeverity": "–",
+    "editButton": "Wijzigen",
+    "removeButton": "Verwijderen",
+    "addButton": "Allergie toevoegen",
+    "editLabel": "Wijzig allergie {name}",
+    "removeLabel": "Verwijder allergie {name}",
+    "confirmQuestion": "Weet je het zeker?",
+    "confirmYes": "Ja, verwijderen",
+    "confirmNo": "Annuleren",
+    "removed": "Allergie verwijderd.",
+    "severity": {
+      "Mild": "Mild",
+      "Matig": "Matig",
+      "Ernstig": "Ernstig"
+    },
+    "colActive": "Actief",
+    "yes": "Ja",
+    "no": "Nee",
+    "colStoppedAt": "Gestopt op",
+    "errors": {
+      "load": "De allergieën konden niet worden geladen.",
+      "remove": "De allergie kon niet worden verwijderd."
+    },
+    "form": {
+      "addTitle": "Allergie toevoegen",
+      "editTitle": "Allergie wijzigen",
+      "substanceLabel": "Stof",
+      "severityLabel": "Ernst",
+      "severityPlaceholder": "Geen ernst opgegeven",
+      "activeLabel": "Actief",
+      "save": "Opslaan",
+      "saving": "Opslaan...",
+      "cancel": "Annuleren",
+      "added": "Allergie toegevoegd.",
+      "updated": "Allergie gewijzigd.",
+      "errors": {
+        "required": "Vul de stof in.",
+        "generic": "De allergie kon niet worden opgeslagen."
+      }
+    }
   }
 }

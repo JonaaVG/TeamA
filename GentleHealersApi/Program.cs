@@ -8,6 +8,8 @@ using GentleHealersApi.DTOs;
 using GentleHealersApi.DTOs.GoogleCalendar;
 using GentleHealersApi.Services.GoogleCalendar;
 using GentleHealersApi.Services.Appointment;
+using GentleHealersApi.Services.Interfaces.Patient;
+using GentleHealersApi.Services.Patient;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -73,7 +75,8 @@ builder.Services.AddHttpClient<IGoogleCalendarService, GoogleCalendarService>();
 builder.Services.AddScoped<IAppointmentSchedulingService, AppointmentSchedulingService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<ILocationAdminService, LocationAdminService>();
-
+builder.Services.AddScoped<IPatientMedicationService, PatientMedicationService>();
+builder.Services.AddScoped<IPatientAllergyService, PatientAllergyService>();
 
 var app = builder.Build();
 
