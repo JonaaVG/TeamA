@@ -17,8 +17,8 @@
                 <div>
                     <label for="allergy-severity" class="mb-1 block text-sm text-slate-800">{{ tf.severityLabel
                     }}</label>
-                    <select id="allergy-severity" v-model="form.severity" :class="inputClass">
-                        <option value="">{{ tf.severityPlaceholder }}</option>
+                    <select id="allergy-severity" v-model="form.severity" aria-required="true" :class="inputClass">
+                        <option value="" disabled>{{ tf.severityPlaceholder }}</option>
                         <option v-for="value in severityOptions" :key="value" :value="value">
                             {{ t.severity[value] }}
                         </option>
@@ -26,7 +26,7 @@
                 </div>
                 <div v-if="isEditing">
                     <label for="allergy-active" class="mb-1 block text-sm text-slate-800">{{ tf.activeLabel }}</label>
-                    <select id="allergy-active" v-model="form.isActive" :class="inputClass">
+                    <select id="allergy-active" v-model="form.isActive" aria-required="true" :class="inputClass">
                         <option :value="true">{{ t.yes }}</option>
                         <option :value="false">{{ t.no }}</option>
                     </select>
@@ -103,10 +103,13 @@ const handleSubmit = async () => {
         errorMessage.value = tf.errors.required
         return
     }
-
+    if (!form.severity) {
+        errorMessage.value = tf.errors.severityRequired
+        return
+    }
     const payload = {
         substance: form.substance.trim(),
-        severity: form.severity || null,
+        severity: form.severity,
         isActive: form.isActive
     }
 

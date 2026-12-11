@@ -15,8 +15,5 @@ namespace GentleHealersApi.Services.Interfaces.Patient
 
         /// <summary>Changes all editable fields of an active medication.</summary>
         Task UpdateAsync(int patientId, int medicationId, SavePatientMedicationRequest request, int userId);
-
-        /// <summary>"Removes" a medication by setting IsActive to 0 (the row is kept in the database).</summary>
-        Task DeactivateAsync(int patientId, int medicationId, int userId);
     }
 }

@@ -15,8 +15,5 @@ namespace GentleHealersApi.Services.Interfaces.Patient
 
         /// <summary>Changes all editable fields of an active allergy.</summary>
         Task UpdateAsync(int patientId, int allergyId, SavePatientAllergyRequest request, int userId);
-
-        /// <summary>"Removes" an allergy by setting IsActive to 0 (the row is kept in the database).</summary>
-        Task DeactivateAsync(int patientId, int allergyId, int userId);
     }
 }

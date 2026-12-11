@@ -199,6 +199,11 @@
     "confirmYes": "Ja, verwijderen",
     "confirmNo": "Annuleren",
     "removed": "Medicijn verwijderd.",
+    "skipList": "Sla de medicijnenlijst over",
+    "listEnd": "Einde van de medicijnenlijst",
+    "tableLabel": "Tabel met medicijnen",
+    "summary": "Medicijnen: {total} in totaal, waarvan {active} actief",
+    "notStopped": "Niet gestopt",
     "errors": {
       "load": "De medicijnen konden niet worden geladen.",
       "remove": "Het medicijn kon niet worden verwijderd."
@@ -248,6 +253,11 @@
     "yes": "Ja",
     "no": "Nee",
     "colStoppedAt": "Gestopt op",
+    "skipList": "Sla de allergieënlijst over",
+    "listEnd": "Einde van de allergieënlijst",
+    "tableLabel": "Tabel met allergieën",
+    "summary": "Allergieën: {total} in totaal, waarvan {active} actief",
+    "notStopped": "Niet gestopt",
     "errors": {
       "load": "De allergieën konden niet worden geladen.",
       "remove": "De allergie kon niet worden verwijderd."
@@ -266,7 +276,8 @@
       "updated": "Allergie gewijzigd.",
       "errors": {
         "required": "Vul de stof in.",
-        "generic": "De allergie kon niet worden opgeslagen."
+        "generic": "De allergie kon niet worden opgeslagen.",
+        "severityRequired": "Kies de ernst van de allergie."
       }
     }
   }

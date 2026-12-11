@@ -98,21 +98,6 @@ namespace GentleHealersApi.Services.Patient
                 throw new KeyNotFoundException("Medicijn niet gevonden.");
         }
 
-        public async Task DeactivateAsync(int patientId, int medicationId, int userId)
-        {
-            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-            using var cmd = new SqlCommand(@"
-                UPDATE dbo.PatientMedication
-                SET IsActive = 0, StoppedAt = dbo.GetLocalTime(), StoppedByUserId = @UserId
-                WHERE MedicationId = @MedicationId AND PatientId = @PatientId AND IsActive = 1", connection);
-            cmd.Parameters.AddWithValue("@MedicationId", medicationId);
-            cmd.Parameters.AddWithValue("@PatientId", patientId);
-            cmd.Parameters.AddWithValue("@UserId", userId);
-
-            if (await cmd.ExecuteNonQueryAsync() == 0)
-                throw new KeyNotFoundException("Medicijn niet gevonden.");
-        }
-
         private static PatientMedicationDto Map(SqlDataReader reader) => new()
         {
             MedicationId = reader.GetInt32(0),
