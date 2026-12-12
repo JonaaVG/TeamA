@@ -73,6 +73,7 @@ builder.Services.AddHttpClient<IGoogleCalendarService, GoogleCalendarService>();
 builder.Services.AddScoped<IAppointmentSchedulingService, AppointmentSchedulingService>();
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 builder.Services.AddScoped<ILocationAdminService, LocationAdminService>();
+builder.Services.AddScoped<IAccountActivationService, AccountActivationService>();
 
 
 var app = builder.Build();
