@@ -49,7 +49,7 @@
     "successEmailFailed": "Doorverwijzing aangemaakt. De e-mail kon niet worden verzonden."
   },
   "actions": {
-    "dossier": "Dossier",
+    "dossier": "Medisch dossier",
     "add": "Toevoegen",
     "refer": "Doorverwijzen",
     "referralOverview": "Doorverwijzingen",
@@ -175,7 +175,17 @@
     "Unknown": "Het inplannen is niet gelukt. Probeer het opnieuw."
   },
   "record": {
-    "title": "Medisch dossier"
+    "title": "Medisch dossier",
+    "loading": "Medisch dossier laden...",
+    "profileMissing": "Je patiëntgegevens konden niet worden gevonden.",
+    "pageLoadError": "Je medisch dossier kon niet worden geladen.",
+    "documentsHeading": "Documenten",
+    "documentsLoading": "Documenten laden...",
+    "documentsEmpty": "Er zijn nog geen documenten beschikbaar.",
+    "documentsLoadError": "Documenten konden niet worden geladen.",
+    "attachment": "Bijlage",
+    "viewDocument": "Bekijken",
+    "documentOpenError": "Het document kon niet worden geopend."
   },
   "medication": {
     "heading": "Medicijnen",

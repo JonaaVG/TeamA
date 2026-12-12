@@ -123,7 +123,7 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
         await using var command = new SqlCommand("""
             SELECT u.FirstName, u.LastName, u.Email, p.Street, p.HouseNumber,
                    p.HouseNumberAddition, p.PostalCode, p.City, p.Phone, p.Bsn,
-                   p.DateOfBirth, p.PolicyNumber, p.HealthInsurerId
+                   p.DateOfBirth, p.PolicyNumber, p.HealthInsurerId, p.PatientId
             FROM dbo.AppUser u
             INNER JOIN dbo.Patient p ON p.UserId = u.UserId
             WHERE u.UserId = @UserId;
@@ -140,6 +140,6 @@ public sealed class PatientProfileService(ISqlConnectionFactory connectionFactor
             reader.IsDBNull(6) ? string.Empty : reader.GetString(6), reader.IsDBNull(7) ? string.Empty : reader.GetString(7),
             reader.IsDBNull(8) ? string.Empty : reader.GetString(8), reader.GetString(9),
             DateOnly.FromDateTime(reader.GetDateTime(10)), reader.IsDBNull(11) ? string.Empty : reader.GetString(11),
-            reader.IsDBNull(12) ? null : reader.GetInt32(12));
+            reader.IsDBNull(12) ? null : reader.GetInt32(12), reader.GetInt32(13));
     }
 }

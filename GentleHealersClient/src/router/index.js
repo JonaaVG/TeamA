@@ -200,14 +200,20 @@ const routes = [
       roles: ['SystemAdministrator'],
     }
   },
-  // Medicine And Allergy Management
+  // Medical record management
   {
-    // Simple patient record page: medications and allergies
-    path: '/patienten/:patientId/dossierdummy',
+    // Staff patient record page: medications, allergies and documents
+    path: '/patienten/:patientId/dossier',
     name: 'patient-record',
-    component: () => import('../views/Patient/DummyPatientRecordPage.vue'),
-    meta: { auth: true, roles: ['GeneralPractitioner', 'Nurse', 'Specialist'] },
+    component: () => import('../views/Patient/PatientMedicalRecordPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner'] },
     props: (route) => ({ patientId: Number(route.params.patientId) }),
+  },
+  {
+    path: '/patient/medisch-dossier',
+    name: 'patient-own-medical-record',
+    component: () => import('../views/Patient/PatientMedicalRecordPage.vue'),
+    meta: { auth: true, roles: ['Patient'] },
   },
   {
     path: '/patienten/:patientId/dossier/medicatie/nieuw',

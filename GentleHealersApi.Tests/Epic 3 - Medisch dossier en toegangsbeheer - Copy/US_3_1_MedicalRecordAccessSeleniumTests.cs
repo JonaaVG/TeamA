@@ -1,0 +1,313 @@
+using System.Data;
+using GentleHealersApi.Tests.PageObjects;
+using GentleHealersApi.Tests.TestData;
+using GentleHealersApi.Tests.TestData.Factories;
+using GentleHealersApi.Tests.TestData.Infrastructure;
+using GentleHealersApi.Tests.TestData.Models;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
+
+namespace GentleHealersApi.Tests.US_3_1;
+
+[TestClass]
+[DoNotParallelize]
+[TestCategory("Selenium")]
+public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
+{
+    private static string ConnectionString => TestConfiguration.Configuration
+        .GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection ontbreekt in de Testing-configuratie.");
+
+    [TestMethod]
+    [TestCategory("AC-3.1.1")]
+    public void PatientOpentViaMenuEigenDossierEnZietEigenDocument()
+    {
+        var patient = CreatePatientScenario();
+        const string documentTitle = "US 3.1 eigen dossier document";
+        InsertDocument(patient, documentTitle);
+
+        SignIn(patient.PatientUser);
+        _driver.FindElement(By.CssSelector(".menu-trigger")).Click();
+        WaitForElement(By.CssSelector(".nav-menu-link"));
+        _driver.FindElements(By.CssSelector(".nav-menu-link"))
+            .Single(link => link.Text.Trim() == "Medisch dossier")
+            .Click();
+
+        Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
+        Assert.IsTrue(WaitForText(By.CssSelector("li"), documentTitle));
+        Assert.IsTrue(_driver.FindElements(By.TagName("button")).Any(button => button.Text.Trim() == "Bekijken"));
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.2")]
+    public void PatientZietNieuwDocumentNaVernieuwen()
+    {
+        var patient = CreatePatientScenario();
+        InsertDocument(patient, "US 3.1 bestaand document");
+
+        SignIn(patient.PatientUser);
+        OpenOwnDossier(patient);
+        Assert.IsTrue(WaitForText(By.CssSelector("li"), "US 3.1 bestaand document"));
+
+        const string updatedTitle = "US 3.1 bijgewerkt document";
+        InsertDocument(patient, updatedTitle);
+        _driver.Navigate().Refresh();
+
+        Assert.IsTrue(WaitForText(By.CssSelector("li"), updatedTitle));
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.3")]
+    public void PatientKanAnderDossierNietOpenenEnKrijgtGeenAnderDocumentViaApi()
+    {
+        var patientA = CreatePatientScenario();
+        var patientB = CreatePatientScenario();
+        const string privateDocumentTitle = "US 3.1 privé document andere patiënt";
+        InsertDocument(patientB, privateDocumentTitle);
+
+        SignIn(patientA.PatientUser);
+        _driver.Navigate().GoToUrl($"{BaseUrl}/patienten/{patientB.Patient.PatientId}/dossier");
+
+        Assert.IsTrue(WaitForUrlContains("/access-denied"), "Een patiënt mag geen patiënt-ID in de staffroute gebruiken.");
+        var response = RequestApi("GET", $"/api/patient/{patientB.Patient.PatientId}/documents");
+        Assert.IsFalse(response.Body.Contains(privateDocumentTitle, StringComparison.Ordinal),
+            "De documenten-API mag geen document van een andere patiënt teruggeven.");
+        Assert.IsTrue(response.StatusCode is 200 or 403 or 404,
+            $"Onverwachte responsecode voor een ander patiëntdossier: {response.StatusCode}.");
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.4")]
+    public void NietIngelogdeGebruikerWordtNaarLoginGestuurd()
+    {
+        _driver.Navigate().GoToUrl($"{BaseUrl}/patient/medisch-dossier");
+
+        Assert.IsTrue(WaitForUrlContains("/login"));
+        Assert.IsFalse(_driver.PageSource.Contains("Medicijn", StringComparison.OrdinalIgnoreCase));
+        Assert.IsFalse(_driver.PageSource.Contains("Allergieën", StringComparison.OrdinalIgnoreCase));
+        var apiResponse = RequestApi("GET", "/api/patient/1/documents");
+        Assert.AreEqual(401, apiResponse.StatusCode, "De documenten-API moet een niet-ingelogde gebruiker weigeren.");
+    }
+
+    [TestMethod]
+    [DataRow(RoleType.Specialist)]
+    [DataRow(RoleType.Nurse)]
+    [DataRow(RoleType.AdministrativeStaff)]
+    [DataRow(RoleType.SystemAdministrator)]
+    [TestCategory("AC-3.1.4")]
+    public void NietBevoegdeZorgrolKanDossierNietOpenen(RoleType role)
+    {
+        var patient = CreatePatientScenario();
+        var user = new TestUserFactory(ConnectionString).CreateUser(role, $"us31_{role}");
+
+        SignIn(user);
+        _driver.Navigate().GoToUrl($"{BaseUrl}/patienten/{patient.Patient.PatientId}/dossier");
+
+        Assert.IsTrue(WaitForUrlContains("/access-denied"), $"De rol {role} mag het dossier niet openen.");
+        Assert.IsFalse(_driver.PageSource.Contains("US 3.1", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.4")]
+    public void HuisartsZonderRelatieKrijgtGeenDossiergegevens()
+    {
+        var patient = CreatePatientScenario();
+        const string privateDocumentTitle = "US 3.1 gekoppelde huisarts document";
+        InsertDocument(patient, privateDocumentTitle);
+        var unrelatedPractice = new TestPracticeFactory(ConnectionString).CreatePractice();
+        var unrelatedGp = new TestUserFactory(ConnectionString).CreateGeneralPractitioner();
+        LinkGeneralPractitioner(unrelatedGp.UserId, unrelatedPractice.PracticeId);
+
+        SignIn(unrelatedGp);
+        _driver.Navigate().GoToUrl($"{BaseUrl}/patienten/{patient.Patient.PatientId}/dossier");
+
+        Assert.IsTrue(WaitForUrlContains($"/patienten/{patient.Patient.PatientId}/dossier"));
+        var response = RequestApi("GET", $"/api/patient/{patient.Patient.PatientId}/documents");
+        Assert.IsFalse(response.Body.Contains(privateDocumentTitle, StringComparison.Ordinal),
+            "De API mag geen dossierdocumenten aan een niet-gekoppelde huisarts geven.");
+        Assert.IsTrue(response.StatusCode is 200 or 403 or 404,
+            $"Onverwachte responsecode voor een niet-gekoppelde huisarts: {response.StatusCode}.");
+        Assert.IsFalse(_driver.PageSource.Contains(privateDocumentTitle, StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.4")]
+    public void GekoppeldeHuisartsKanDocumentenAlleenBekijken()
+    {
+        var patient = CreatePatientScenario();
+        const string documentTitle = "US 3.1 gekoppelde huisarts document";
+        int recordItemId = InsertDocument(patient, documentTitle);
+
+        SignIn(patient.GeneralPractitioner);
+        _driver.Navigate().GoToUrl($"{BaseUrl}/patienten/{patient.Patient.PatientId}/dossier");
+
+        Assert.IsTrue(WaitForText(By.CssSelector("li"), documentTitle));
+        Assert.IsTrue(_driver.FindElements(By.TagName("button")).Any(button => button.Text.Trim() == "Bekijken"));
+
+        var contentResponse = RequestApi("GET",
+            $"/api/patient/{patient.Patient.PatientId}/documents/{recordItemId}/content");
+        Assert.AreEqual(200, contentResponse.StatusCode, "De gekoppelde huisarts mag de bestandsinhoud bekijken.");
+
+        var postResponse = RequestApi("POST", $"/api/patient/{patient.Patient.PatientId}/documents", "{}");
+        var putResponse = RequestApi("PUT", $"/api/patient/{patient.Patient.PatientId}/documents/{recordItemId}/content", "{}");
+        var deleteResponse = RequestApi("DELETE", $"/api/patient/{patient.Patient.PatientId}/documents/{recordItemId}/content");
+        Assert.IsTrue(postResponse.StatusCode is 404 or 405);
+        Assert.IsTrue(putResponse.StatusCode is 404 or 405);
+        Assert.IsTrue(deleteResponse.StatusCode is 404 or 405);
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.5")]
+    public void PatientKanDossierAlleenLezenEnSchrijfverzoekenWordenGeweigerd()
+    {
+        var patient = CreatePatientScenario();
+        SignIn(patient.PatientUser);
+        OpenOwnDossier(patient);
+
+        Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
+        Assert.IsFalse(_driver.FindElements(By.TagName("button")).Any(button =>
+            button.Text.Contains("toevoegen", StringComparison.OrdinalIgnoreCase) ||
+            button.Text.Contains("wijzigen", StringComparison.OrdinalIgnoreCase) ||
+            button.Text.Contains("verwijderen", StringComparison.OrdinalIgnoreCase)));
+
+        var medicationWrite = RequestApi("POST",
+            $"/api/patient/{patient.Patient.PatientId}/medications",
+            "{\"medicationName\":\"Verboden testmedicatie\",\"dosage\":\"1\",\"frequency\":\"Dagelijks\"}");
+        var allergyWrite = RequestApi("POST",
+            $"/api/patient/{patient.Patient.PatientId}/allergies",
+            "{\"substance\":\"Verboden testallergie\",\"severity\":\"Mild\"}");
+        Assert.AreEqual(403, medicationWrite.StatusCode);
+        Assert.AreEqual(403, allergyWrite.StatusCode);
+    }
+
+    private static PatientScenario CreatePatientScenario()
+    {
+        var connectionString = new SqlConnectionStringBuilder(ConnectionString);
+        if (!connectionString.InitialCatalog.StartsWith("Test", StringComparison.OrdinalIgnoreCase))
+            Assert.Inconclusive($"Dossier-Seleniumtests mogen alleen in een testdatabase schrijven, niet in '{connectionString.InitialCatalog}'.");
+
+        var roles = new RoleSeeder(ConnectionString);
+        roles.EnsureAllRolesExist();
+
+        var practice = new TestPracticeFactory(ConnectionString).CreatePractice();
+        var users = new TestUserFactory(ConnectionString);
+        var gp = users.CreateGeneralPractitioner();
+        var administrator = users.CreateUser(RoleType.SystemAdministrator, "us31_record_admin");
+        LinkGeneralPractitioner(gp.UserId, practice.PracticeId);
+        var patientUser = users.CreateUser(RoleType.Patient, "us31_patient");
+        var patient = new TestPatientFactory(ConnectionString).CreateAsync(
+            patientUser.UserId,
+            practice.PracticeId,
+            gp.UserId,
+            new DateOnly(1992, 4, 12)).GetAwaiter().GetResult();
+
+        string firstName = "Dossier";
+        string lastName = $"Patient{Guid.NewGuid():N}"[..15];
+        using (var connection = new SqlConnection(ConnectionString))
+        {
+            connection.Open();
+            using var command = new SqlCommand(
+                "UPDATE dbo.AppUser SET FirstName = @FirstName, LastName = @LastName WHERE UserId = @UserId;",
+                connection);
+            command.Parameters.Add("@FirstName", SqlDbType.NVarChar, 100).Value = firstName;
+            command.Parameters.Add("@LastName", SqlDbType.NVarChar, 100).Value = lastName;
+            command.Parameters.Add("@UserId", SqlDbType.Int).Value = patientUser.UserId;
+            command.ExecuteNonQuery();
+        }
+
+        return new PatientScenario(gp, patientUser, administrator, patient, practice.PracticeId, $"{firstName} {lastName}");
+    }
+
+    private static void LinkGeneralPractitioner(int userId, int practiceId)
+    {
+        using var connection = new SqlConnection(ConnectionString);
+        connection.Open();
+        using var command = new SqlCommand(
+            "INSERT INTO dbo.GeneralPractitioner (UserId, PracticeId) VALUES (@UserId, @PracticeId);",
+            connection);
+        command.Parameters.Add("@UserId", SqlDbType.Int).Value = userId;
+        command.Parameters.Add("@PracticeId", SqlDbType.Int).Value = practiceId;
+        command.ExecuteNonQuery();
+    }
+
+    private static int InsertDocument(PatientScenario scenario, string title)
+    {
+        byte[] content = [37, 80, 68, 70, 45, 49, 46, 52]; // %PDF-1.4 test payload
+        const string sql = """
+            EXEC sys.sp_set_session_context @key = N'UserId', @value = @CreatedByUserId;
+            INSERT INTO dbo.RecordItem
+                (PatientId, Type, Title, FileName, FileType, FileSizeBytes, FileContent, CreatedByUserId)
+            OUTPUT INSERTED.RecordItemId
+            VALUES
+                (@PatientId, N'Document', @Title, N'us31-test.pdf', N'application/pdf', @Size, @Content, @CreatedByUserId);
+            """;
+
+        using var connection = new SqlConnection(ConnectionString);
+        connection.Open();
+        using var command = new SqlCommand(sql, connection);
+        command.Parameters.Add("@CreatedByUserId", SqlDbType.Int).Value = scenario.TestAdministrator.UserId;
+        command.Parameters.Add("@PatientId", SqlDbType.Int).Value = scenario.Patient.PatientId;
+        command.Parameters.Add("@Title", SqlDbType.NVarChar, 200).Value = title;
+        command.Parameters.Add("@Size", SqlDbType.BigInt).Value = content.Length;
+        command.Parameters.Add("@Content", SqlDbType.VarBinary, -1).Value = content;
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    private void SignIn(TestUserAccount user)
+    {
+        var login = new LoginPage(_driver);
+        login.Login(user.Email, user.Password);
+        Assert.IsFalse(login.HasErrorMessage(), login.GetErrorMessage());
+    }
+
+    private void OpenOwnDossier(PatientScenario patient)
+    {
+        _driver.Navigate().GoToUrl($"{BaseUrl}/patient/medisch-dossier");
+        Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
+    }
+
+    private bool WaitForText(By selector, string text) => new WebDriverWait(_driver, TimeSpan.FromSeconds(10))
+        .Until(driver => driver.FindElements(selector).Any(element =>
+            element.Displayed && element.Text.Contains(text, StringComparison.Ordinal)));
+
+    private bool WaitForUrlContains(string fragment) => new WebDriverWait(_driver, TimeSpan.FromSeconds(10))
+        .Until(driver => driver.Url.Contains(fragment, StringComparison.OrdinalIgnoreCase));
+
+    private void WaitForElement(By selector) => new WebDriverWait(_driver, TimeSpan.FromSeconds(10))
+        .Until(driver => driver.FindElements(selector).Any(element => element.Displayed));
+
+    private ApiResponse RequestApi(string method, string path, string body = "")
+    {
+        const string script = """
+            const done = arguments[arguments.length - 1];
+            const method = arguments[0];
+            const path = arguments[1];
+            const body = arguments[2];
+            const token = localStorage.getItem('token');
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            fetch(path, {
+              method,
+              headers,
+              ...(body && method !== 'GET' ? { body } : {})
+            }).then(async response => done({ status: response.status, body: await response.text() }))
+              .catch(error => done({ status: 0, body: String(error) }));
+            """;
+        var result = ((IJavaScriptExecutor)_driver).ExecuteAsyncScript(script, method, path, body)
+            as Dictionary<string, object>
+            ?? throw new InvalidOperationException("The browser did not return an API response.");
+        return new ApiResponse(Convert.ToInt32(result["status"]), result["body"]?.ToString() ?? string.Empty);
+    }
+
+    private sealed record PatientScenario(
+        TestUserAccount GeneralPractitioner,
+        TestUserAccount PatientUser,
+        TestUserAccount TestAdministrator,
+        CreatedTestPatient Patient,
+        int PracticeId,
+        string DisplayName);
+
+    private sealed record ApiResponse(int StatusCode, string Body);
+}
