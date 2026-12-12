@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using GentleHealersApi.Tests.PageObjects;
 using GentleHealersApi.Tests.TestData;
 using GentleHealersApi.Tests.TestData.Factories;
@@ -38,6 +39,54 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
         Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
         Assert.IsTrue(WaitForText(By.CssSelector("li"), documentTitle));
         Assert.IsTrue(_driver.FindElements(By.TagName("button")).Any(button => button.Text.Trim() == "Bekijken"));
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.1")]
+    public void PatientZietMedicatieEnAllergieInEigenDossier()
+    {
+        var patient = CreatePatientScenario();
+        const string medicationName = "US 3.1 testmedicatie zichtbaar";
+        const string allergySubstance = "US 3.1 testallergie zichtbaar";
+
+        SignInFresh(patient.GeneralPractitioner);
+        AddMedicationAndAllergy(patient.Patient.PatientId, medicationName, allergySubstance);
+
+        SignInFresh(patient.PatientUser);
+        OpenOwnDossier(patient);
+
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), medicationName));
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), "500 mg"));
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), "2x per dag"));
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), allergySubstance));
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), "Matig"));
+    }
+
+    [TestMethod]
+    [TestCategory("AC-3.1.2")]
+    public void PatientZietBijgewerkteMedicatieEnAllergieNaOpnieuwOpenen()
+    {
+        var patient = CreatePatientScenario();
+        const string initialMedication = "US 3.1 startmedicatie";
+        const string initialAllergy = "US 3.1 startallergie";
+        const string updatedMedication = "US 3.1 bijgewerkte medicatie";
+        const string updatedAllergy = "US 3.1 bijgewerkte allergie";
+
+        SignInFresh(patient.GeneralPractitioner);
+        AddMedicationAndAllergy(patient.Patient.PatientId, initialMedication, initialAllergy);
+
+        SignInFresh(patient.PatientUser);
+        OpenOwnDossier(patient);
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), initialMedication));
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), initialAllergy));
+
+        SignInFresh(patient.GeneralPractitioner);
+        AddMedicationAndAllergy(patient.Patient.PatientId, updatedMedication, updatedAllergy);
+
+        SignInFresh(patient.PatientUser);
+        OpenOwnDossier(patient);
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), updatedMedication));
+        Assert.IsTrue(WaitForText(By.CssSelector("td"), updatedAllergy));
     }
 
     [TestMethod]
@@ -260,6 +309,39 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
         var login = new LoginPage(_driver);
         login.Login(user.Email, user.Password);
         Assert.IsFalse(login.HasErrorMessage(), login.GetErrorMessage());
+    }
+
+    private void SignInFresh(TestUserAccount user)
+    {
+        ((IJavaScriptExecutor)_driver).ExecuteScript(
+            "window.localStorage.removeItem('token'); window.localStorage.removeItem('userRole');");
+        _driver.Navigate().GoToUrl($"{BaseUrl}/login");
+        SignIn(user);
+    }
+
+    private void AddMedicationAndAllergy(int patientId, string medicationName, string allergySubstance)
+    {
+        var medicationBody = JsonSerializer.Serialize(new
+        {
+            medicationName,
+            dosage = "500 mg",
+            frequency = "2x per dag",
+            isActive = true
+        });
+        var allergyBody = JsonSerializer.Serialize(new
+        {
+            substance = allergySubstance,
+            severity = "Matig",
+            isActive = true
+        });
+
+        var medicationResponse = RequestApi("POST", $"/api/patient/{patientId}/medications", medicationBody);
+        Assert.AreEqual(201, medicationResponse.StatusCode,
+            $"Testmedicatie kon niet worden aangemaakt: {medicationResponse.Body}");
+
+        var allergyResponse = RequestApi("POST", $"/api/patient/{patientId}/allergies", allergyBody);
+        Assert.AreEqual(201, allergyResponse.StatusCode,
+            $"Testallergie kon niet worden aangemaakt: {allergyResponse.Body}");
     }
 
     private void OpenOwnDossier(PatientScenario patient)
