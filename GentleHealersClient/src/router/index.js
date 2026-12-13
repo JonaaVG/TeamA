@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { canImportTreatmentCodes, getTreatmentCodeClaims } from '@/features/treatmentCodes/access'
 import DashboardPage from '@/views/DashboardPage.vue'
 import { parseJwt } from '@/services/JwtParser.js'
+import api from '@/services/api'
 
 // Define the routes array first
 const routes = [
@@ -206,7 +207,7 @@ const routes = [
     path: '/patienten/:patientId/dossier',
     name: 'patient-record',
     component: () => import('../views/Patient/PatientMedicalRecordPage.vue'),
-    meta: { auth: true, roles: ['GeneralPractitioner'] },
+    meta: { auth: true, roles: ['GeneralPractitioner', 'Specialist'] },
     props: (route) => ({ patientId: Number(route.params.patientId) }),
   },
   {
@@ -277,7 +278,24 @@ const router = createRouter({
     }
   }
 })
-router.beforeEach((to, from, next) => {
+
+// The API returns empty lists for both an empty record and a missing grant.
+// Only open the specialist view when the server returns a visible item.
+async function hasVisibleRecordItems(patientId) {
+  if (!/^[1-9]\d*$/.test(patientId)) return false
+
+  try {
+    for (const section of ['medications', 'allergies', 'documents']) {
+      const { data } = await api.get(`/patient/${patientId}/${section}`)
+      if (Array.isArray(data) && data.length > 0) return true
+    }
+  } catch {
+    return false
+  }
+  return false
+}
+
+router.beforeEach(async (to, from, next) => {
   const token = localStorage.getItem('token');
   const isAuthenticated = !!token;
 
@@ -295,6 +313,9 @@ router.beforeEach((to, from, next) => {
     // Redirect to dashboard if user is already logged in and tries to access login
     next({ name: 'dashboard' })
   } else if (to.meta.roles && !to.meta.roles.includes(userRole)) {
+    next({ name: 'accessDenied' })
+  } else if (to.name === 'patient-record' && userRole === 'Specialist'
+             && !(await hasVisibleRecordItems(to.params.patientId))) {
     next({ name: 'accessDenied' })
   } else {
     // Allow navigation
