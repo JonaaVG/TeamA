@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using GentleHealersApi.Resources;
 namespace GentleHealersApi.DTOs.Patient
 {
     /// <summary>
@@ -20,7 +22,9 @@ namespace GentleHealersApi.DTOs.Patient
     public class SavePatientAllergyRequest
     {
         public string Substance { get; set; } = string.Empty;
-        public string? Severity { get; set; }
+        [Required(ErrorMessageResourceType = typeof(ValidationMessages),
+          ErrorMessageResourceName = nameof(ValidationMessages.SeverityRequired))]
+        public string Severity { get; set; } = string.Empty;        
         public bool IsActive { get; set; }
     }
 }

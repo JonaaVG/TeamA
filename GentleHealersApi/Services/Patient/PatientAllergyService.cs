@@ -98,20 +98,6 @@ namespace GentleHealersApi.Services.Patient
                 throw new KeyNotFoundException("Allergie niet gevonden.");
         }
 
-        public async Task DeactivateAsync(int patientId, int allergyId, int userId)
-        {
-            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
-            using var cmd = new SqlCommand(@"
-                UPDATE dbo.PatientAllergy
-                SET IsActive = 0
-                WHERE AllergyId = @AllergyId AND PatientId = @PatientId AND IsActive = 1", connection);
-            cmd.Parameters.AddWithValue("@AllergyId", allergyId);
-            cmd.Parameters.AddWithValue("@PatientId", patientId);
-
-            if (await cmd.ExecuteNonQueryAsync() == 0)
-                throw new KeyNotFoundException("Allergie niet gevonden.");
-        }
-
         private static PatientAllergyDto Map(SqlDataReader reader) => new()
         {
             AllergyId = reader.GetInt32(0),

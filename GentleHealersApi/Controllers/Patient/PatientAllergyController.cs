@@ -60,17 +60,6 @@ namespace GentleHealersApi.Controllers.Patient
                 return NoContent();
             });
 
-        /// <summary>Removes an allergy from the list by deactivating it (the row is kept).</summary>
-        [Authorize(Roles = "GeneralPractitioner")]
-        [HttpDelete("{allergyId:int}")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        public Task<IActionResult> Deactivate([FromRoute] int patientId, [FromRoute] int allergyId) =>
-            ExecuteAsync(async () =>
-            {
-                await _service.DeactivateAsync(patientId, allergyId, User.GetUserIdFromClaims());
-                return NoContent();
-            });
-
         // Maps exceptions to HTTP responses in the same way as the other controllers
         private async Task<IActionResult> ExecuteAsync(Func<Task<IActionResult>> action)
         {
