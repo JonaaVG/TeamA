@@ -250,6 +250,15 @@ const routes = [
     }),
   },
   {
+    path: '/openstaande-activaties',
+    name: 'pending-activations',
+    component: () => import('../views/PendingActivationsPage.vue'),
+    meta: {
+      auth: true,
+      roles: ['GeneralPractitioner', 'SystemAdministrator'],
+    }
+  },
+  {
     path: '/access-denied',
     name: 'accessDenied',
     component: () => import('../views/AccessDeniedPage.vue'),

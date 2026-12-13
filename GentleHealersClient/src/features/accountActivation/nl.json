@@ -30,5 +30,41 @@
   "invalidActivationLink": "Je activatielink is ongeldig.",
   "activationFailed": "Activatie mislukt",
   "setPasswordFailed": "Wachtwoord instellen is mislukt",
-  "passwordSetSuccess": "Je wachtwoord is succesvol ingesteld"
+  "passwordSetSuccess": "Je wachtwoord is succesvol ingesteld",
+  "activationPage": {
+    "title": "Niet-geactiveerde accounts",
+    "intro": "Accounts die nog niet zijn geactiveerd. Verstuur een nieuwe activatielink als de eerste link is verlopen of de e-mail kwijt is.",
+    "tableCaption": "Niet-geactiveerde accounts",
+    "columns": {
+      "name": "Naam",
+      "email": "E-mailadres",
+      "role": "Rol",
+      "createdAt": "Aangemaakt op",
+      "lastSent": "Laatste link verstuurd",
+      "actions": "Actie"
+    },
+    "never": "Nog niet verstuurd",
+    "loading": "Accounts laden...",
+    "empty": "Er zijn geen niet-geactiveerde accounts.",
+    "resend": "Activatielink opnieuw versturen",
+    "resending": "Bezig met versturen...",
+    "resendAriaLabel": "Activatielink opnieuw versturen naar {name} ({email})",
+    "success": "Er is een nieuwe activatielink verstuurd naar {email}.",
+    "roles": {
+      "Patient": "Patiënt",
+      "GeneralPractitioner": "Huisarts",
+      "Nurse": "Verpleegkundige",
+      "Specialist": "Specialist",
+      "AdministrativeStaff": "Administratief medewerker",
+      "SystemAdministrator": "Systeembeheerder",
+      "HealthInsurer": "Zorgverzekeraar"
+    },
+    "errors": {
+      "generic": "Er is iets misgegaan. Probeer het later opnieuw.",
+      "load": "De accounts konden niet worden geladen. Ververs de pagina of probeer het later opnieuw.",
+      "alreadyActive": "Dit account is al geactiveerd. Er is geen nieuwe link verstuurd.",
+      "forbidden": "U heeft geen rechten om voor dit account een activatielink te versturen.",
+      "emailFailed": "De e-mail kon niet worden verstuurd. Het account is niet gewijzigd, probeer het later opnieuw."
+    }
+  }
 }

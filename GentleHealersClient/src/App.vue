@@ -137,7 +137,7 @@ const roleMenuSections = computed(() => {
           { label: 'Account aanmaken', to: '/beheer/accounts/aanmaken' },
           { label: 'Rollen en rechten', to: '/rol/management' },
           { label: patientPracticeImportText.title, to: '/beheer/praktijk-patienten/importeren' },
-        ],
+          { label: 'Openstaande activaties', to: '/openstaande-activaties' }],
       },
       {
         label: 'Locaties',
@@ -148,7 +148,8 @@ const roleMenuSections = computed(() => {
       {
         label: 'Patiënten',
         items: [{ label: 'Patiënt toevoegen', to: '/patient/aanmaken' },
-                { label: 'Patiënt zoeken', to: '/patient/zoeken' }],
+                { label: 'Patiënt zoeken', to: '/patient/zoeken' },
+                { label: 'Openstaande activaties', to: '/openstaande-activaties' }]
       },
     ],
     Nurse: [

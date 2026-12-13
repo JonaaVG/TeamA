@@ -78,6 +78,7 @@ builder.Services.AddScoped<ILocationAdminService, LocationAdminService>();
 builder.Services.AddScoped<IPatientMedicationService, PatientMedicationService>();
 builder.Services.AddScoped<IPatientAllergyService, PatientAllergyService>();
 builder.Services.AddScoped<IPatientRecordDocumentService, PatientRecordDocumentService>();
+builder.Services.AddScoped<IAccountActivationService, AccountActivationService>();
 
 var app = builder.Build();
 
