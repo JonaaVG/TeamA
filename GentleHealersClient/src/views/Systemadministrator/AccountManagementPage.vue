@@ -111,25 +111,6 @@
                 {{ text.practiceUnavailable }}
               </span>
             </div>
-
-            <div v-if="form.roleName === 'HealthInsurer'" class="field">
-              <label for="account-insurer">{{ text.healthInsurer }} *</label>
-              <AccessibleSelect
-                id="account-insurer"
-                ref="insurerSelect"
-                v-model="form.healthInsurerId"
-                :options="insurerOptions"
-                :placeholder="text.chooseHealthInsurer"
-                :described-by="insurers.length === 0 && !isLoading ? 'insurer-help' : ''"
-                required
-                :disabled="isLoading || isSubmitting || insurers.length === 0 || Boolean(loadError)"
-                @update:model-value="clearMessages"
-                @tab-commit="focusSubmitButton"
-              />
-              <span v-if="insurers.length === 0 && !isLoading" id="insurer-help" class="field-help">
-                {{ text.healthInsurerUnavailable }}
-              </span>
-            </div>
           </div>
 
           <div class="form-footer">
@@ -159,7 +140,6 @@ import AccessibleSelect from '@/components/AccessibleSelect.vue'
 const roles = ref([])
 const specialties = ref([])
 const practices = ref([])
-const insurers = ref([])
 const isLoading = ref(true)
 const isSubmitting = ref(false)
 const loadError = ref('')
@@ -170,7 +150,6 @@ const pageTitle = ref(null)
 const roleSelect = ref(null)
 const specialtySelect = ref(null)
 const practiceSelect = ref(null)
-const insurerSelect = ref(null)
 const submitButton = ref(null)
 
 const emptyForm = () => ({
@@ -180,7 +159,6 @@ const emptyForm = () => ({
   roleName: '',
   specialtyId: null,
   practiceId: null,
-  healthInsurerId: null,
 })
 
 const form = reactive(emptyForm())
@@ -196,10 +174,6 @@ const practiceOptions = computed(() => practices.value.map((practice) => ({
   value: practice.practiceId,
   label: practice.practiceName,
 })))
-const insurerOptions = computed(() => insurers.value.map((insurer) => ({
-  value: insurer.healthInsurerId,
-  label: insurer.name,
-})))
 
 function roleLabel(roleName) {
   const labels = {
@@ -208,7 +182,6 @@ function roleLabel(roleName) {
     Specialist: 'Specialist',
     Nurse: 'Verpleegkundige',
     AdministrativeStaff: 'Administratief medewerker',
-    HealthInsurer: text.healthInsurer,
   }
 
   return labels[roleName] ?? roleName
@@ -219,7 +192,6 @@ function clearMessages() {
   successMessage.value = ''
   if (form.roleName !== 'Specialist') form.specialtyId = null
   if (form.roleName !== 'GeneralPractitioner') form.practiceId = null
-  if (form.roleName !== 'HealthInsurer') form.healthInsurerId = null
 }
 
 function selectRole(roleName) {
@@ -246,7 +218,6 @@ async function focusNextRoleField(roleName) {
   await nextTick()
   if (roleName === 'Specialist' && specialties.value.length > 0) specialtySelect.value?.focus()
   else if (roleName === 'GeneralPractitioner' && practices.value.length > 0) practiceSelect.value?.focus()
-  else if (roleName === 'HealthInsurer' && insurers.value.length > 0) insurerSelect.value?.focus()
   else submitButton.value?.focus()
 }
 
@@ -266,17 +237,15 @@ onMounted(async () => {
     pageTitle.value?.focus()
   }
   try {
-    const [rolesResponse, specialtiesResponse, practicesResponse, insurersResponse] = await Promise.all([
+    const [rolesResponse, specialtiesResponse, practicesResponse] = await Promise.all([
       api.get('/admin/accounts/roles'),
       api.get('/admin/accounts/specialties'),
       api.get('/admin/accounts/practices'),
-      api.get('/admin/accounts/health-insurers'),
     ])
 
     roles.value = rolesResponse.data
     specialties.value = specialtiesResponse.data
     practices.value = practicesResponse.data
-    insurers.value = insurersResponse.data
   } catch (error) {
     loadError.value = error.response?.status === 403
       ? text.adminRequired
@@ -310,12 +279,6 @@ async function createAccount() {
     return
   }
 
-  if (form.roleName === 'HealthInsurer' && !form.healthInsurerId) {
-    errorMessage.value = text.healthInsurerRequired
-    await focusFeedback()
-    return
-  }
-
   isSubmitting.value = true
   try {
     const request = {
@@ -327,7 +290,6 @@ async function createAccount() {
 
     if (form.roleName === 'Specialist') request.specialtyId = form.specialtyId
     if (form.roleName === 'GeneralPractitioner') request.practiceId = form.practiceId
-    if (form.roleName === 'HealthInsurer') request.healthInsurerId = form.healthInsurerId
 
     const response = await api.post('/admin/accounts', request)
     const created = response.data
