@@ -41,6 +41,15 @@
         <RouterLink
           v-if="userRole === 'Patient'"
           class="nav-menu-link"
+          :to="{ name: 'patient-own-medical-record' }"
+          @click="close"
+        >
+          Medisch dossier
+        </RouterLink>
+
+        <RouterLink
+          v-if="userRole === 'Patient'"
+          class="nav-menu-link"
           :to="{ name: 'patient-profile' }"
           @click="close"
         >
