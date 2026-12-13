@@ -219,8 +219,22 @@ public sealed class US_3_1_DossierAanvulling : StorySeleniumTestBase
 
     private async Task CheckRestrictedRecord(TestUserAccount reader, Record record)
     {
+        // Een fout pad of leeg dossier mag niet als een geslaagde toegangscontrole tellen.
+        Assert.AreNotEqual(record.Account.UserId, reader.UserId);
+        Login(record.Account.Email, record.Account.Password);
+        using var owner = PatientApi(record);
+        foreach (var path in RecordPaths(record))
+        {
+            using var response = await owner.GetAsync(path);
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode, $"Eigen dossier, {path}");
+            Assert.IsTrue((await response.Content.ReadAsStringAsync()).Contains(record.Key),
+                $"Het eigen testdossier mist de verwachte gegevens bij {path}.");
+        }
+
         Login(reader.Email, reader.Password);
         using var api = PatientApi(record);
+        Assert.AreNotEqual(owner.DefaultRequestHeaders.Authorization, api.DefaultRequestHeaders.Authorization,
+            "De dossiercontrole moet met een andere sessie gebeuren.");
         var errors = new List<string>();
         foreach (var path in RecordPaths(record))
         {

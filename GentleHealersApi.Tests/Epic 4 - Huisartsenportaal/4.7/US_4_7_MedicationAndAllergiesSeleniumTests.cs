@@ -113,13 +113,15 @@ public sealed class US_4_7_MedicationAndAllergiesSeleniumTests : StorySeleniumTe
     {
         OpenCareProviderRecord(scenario.Practitioner, scenario.Patient);
         AssertVisibleRegistration(heading, registration);
-
-        OpenCareProviderRecord(scenario.Specialist, scenario.Patient);
-        AssertVisibleRegistration(heading, registration);
-        TestContext.WriteLine("De huisarts en de specialist met leestoegang zien de opgeslagen registratie.");
+        TestContext.WriteLine($"De huisarts ziet de registratie bij {heading} na opnieuw openen.");
 
         OpenOwnRecord(scenario.PatientAccount);
         AssertVisibleRegistration(heading, registration);
+        TestContext.WriteLine($"De patiënt ziet dezelfde registratie bij {heading}.");
+
+        OpenCareProviderRecord(scenario.Specialist, scenario.Patient);
+        AssertVisibleRegistration(heading, registration);
+        TestContext.WriteLine($"De specialist met leestoegang ziet dezelfde registratie bij {heading}.");
     }
 
     private void AssertVisiblePatientRegistrations()
@@ -155,29 +157,37 @@ public sealed class US_4_7_MedicationAndAllergiesSeleniumTests : StorySeleniumTe
         menu.Click();
 
         Wait.Message = "Het patiëntenmenu moet een link naar het eigen medisch dossier tonen.";
-        var dossierLink = Wait.Until(browser => browser.FindElements(By.XPath(
-            "//*[@id='navigation-drawer']//a[normalize-space()='Medisch dossier' or normalize-space()='Mijn dossier' or normalize-space()='Dossier']"))
-            .FirstOrDefault(element => element.Displayed));
-        dossierLink!.Click();
+        const string ownRecordPath = "/patient/medisch-dossier";
+        var dossierLink = By.CssSelector($"#navigation-drawer a[href='{ownRecordPath}']");
+        Wait.Until(d => d.FindElements(dossierLink).FirstOrDefault(e => e.Displayed && e.Enabled))!.Click();
+        Wait.Message = "De patiënt komt niet bij het eigen medisch dossier.";
+        Wait.Until(d => new Uri(d.Url).AbsolutePath == ownRecordPath);
     }
+
+    private static IWebElement? VisibleSection(IWebDriver browser, string heading) =>
+        browser.FindElements(DossierSectionHeading)
+            .Where(element => element.Displayed && element.Text.Trim() == heading)
+            .SelectMany(element => element.FindElements(By.XPath("./ancestor::*[self::section or @role='region'][1]")))
+            .FirstOrDefault(element => element.Displayed);
 
     private IWebElement FindSection(string heading)
     {
         Wait.Message = $"De rubriek {heading} is niet zichtbaar in het medisch dossier.";
-        return Wait.Until(browser => browser.FindElements(DossierSectionHeading)
-            .Where(element => element.Displayed && element.Text.Trim() == heading)
-            .SelectMany(element => element.FindElements(By.XPath("./ancestor::*[self::section or @role='region'][1]")))
-            .FirstOrDefault(element => element.Displayed))!;
+        return Wait.Until(browser => VisibleSection(browser, heading))!;
     }
 
     private void AssertVisibleRegistration(string heading, string registration)
     {
-        var section = FindSection(heading);
         Wait.Message = $"De registratie {registration} ontbreekt in {heading}.";
-        Wait.Until(_ => section.Text.Contains(registration, StringComparison.Ordinal)
-            || section.FindElements(By.CssSelector("[role='alert']")).Any(e => e.Displayed));
-        Assert.IsTrue(section.Text.Contains(registration, StringComparison.Ordinal),
-            $"De rubriek {heading} meldt een fout bij het ophalen van de registratie.");
+        Wait.Until(browser =>
+        {
+            // Vue kan de rubriek tijdens het laden of na het opslaan vervangen.
+            var section = VisibleSection(browser, heading);
+            if (section is null) return false;
+            Assert.IsFalse(section.FindElements(By.CssSelector("[role='alert']")).Any(e => e.Displayed),
+                $"De rubriek {heading} meldt een fout bij het ophalen van de registratie.");
+            return section.Text.Contains(registration, StringComparison.Ordinal);
+        });
     }
 
     private void OpenAddForm(string heading)
@@ -259,8 +269,8 @@ public sealed class US_4_7_MedicationAndAllergiesSeleniumTests : StorySeleniumTe
                 EXEC sys.sp_set_session_context @key=N'UserId', @value=@PractitionerId;
                 INSERT dbo.PatientMedication (PatientId, MedicationName, Dosage, Frequency, CreatedByUserId)
                 VALUES (@PatientId, @Medication, N'Testdosering', N'Testfrequentie', @PractitionerId);
-                INSERT dbo.PatientAllergy (PatientId, Substance, CreatedByUserId)
-                VALUES (@PatientId, @Allergy, @PractitionerId);
+                INSERT dbo.PatientAllergy (PatientId, Substance, Severity, CreatedByUserId)
+                VALUES (@PatientId, @Allergy, N'Mild', @PractitionerId);
             END;
             COMMIT TRANSACTION;
             """, connection);
