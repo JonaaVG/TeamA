@@ -1,5 +1,7 @@
 using System.Data;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using MimeKit;
@@ -26,19 +28,18 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
     private static readonly RoleChoice Specialist = new("Specialist", "Specialist");
     private static readonly RoleChoice Nurse = new("Nurse", "Verpleegkundige");
     private static readonly RoleChoice AdministrativeStaff = new("AdministrativeStaff", "Administratief medewerker");
-    private static readonly RoleChoice HealthInsurer = new("HealthInsurer", "Zorgverzekeraar");
+    private static readonly RoleChoice SystemAdministrator = new("SystemAdministrator", "Systeembeheerder");
 
     // Check that an administrative employee can create accounts with the selected roles and entered names.
     [TestMethod]
     public void TC_9_6_1_01_CreatesAccountWithChosenRole()
     {
-        OpenAsAdministrativeStaff();
+        OpenAsStaff(AdministrativeStaff.Name);
         using var db = OpenConnection();
         var specialty = CreateSpecialty(db);
         var practice = CreatePractice(db);
-        var insurer = CreateInsurer(db);
 
-        foreach (var role in new[] { GeneralPractitioner, Specialist, Nurse, AdministrativeStaff, HealthInsurer })
+        foreach (var role in new[] { GeneralPractitioner, Specialist, Nurse, AdministrativeStaff })
         {
             Open(AccountPath);
             var email = TestEmail();
@@ -49,8 +50,6 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
                 SelectOption(By.Id("account-practice"), practice);
             else if (role == Specialist)
                 SelectOption(By.Id("account-specialty"), specialty);
-            else if (role == HealthInsurer)
-                SelectOption(InsurerField, insurer.Name);
 
             SubmitAndConfirm(email);
             var stored = ReadAccount(db, email);
@@ -60,105 +59,74 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         }
     }
 
-    // Check that existing insurers are selectable and the account is linked to the chosen insurer.
+    // Both account creators should see only supported roles, even when the database contains HealthInsurer.
     [TestMethod]
-    public void TC_9_6_2_01_LinksSelectedExistingInsurer()
+    [DataRow("SystemAdministrator")]
+    [DataRow("AdministrativeStaff")]
+    public void AccountFormOffersOnlySupportedStaffRoles(string creatorRole)
     {
-        OpenAsAdministrativeStaff();
-        using var db = OpenConnection();
-        var firstInsurer = CreateInsurer(db);
-        var secondInsurer = CreateInsurer(db);
-        var email = TestEmail();
+        OpenAsStaff(creatorRole);
+        var field = FindVisible(RoleField, requireEnabled: true);
+        field.Click();
+        var list = FindVisible(By.Id(field.GetDomAttribute("aria-controls")!));
+        var actual = list.FindElements(By.CssSelector("[role='option']")).Select(option => option.Text.Trim()).ToArray();
+        var expected = new List<string> { GeneralPractitioner.Label, Specialist.Label, Nurse.Label, AdministrativeStaff.Label };
+        if (creatorRole == SystemAdministrator.Name)
+            expected.Add(SystemAdministrator.Label);
 
-        Open(AccountPath);
-        FillAccount(email);
-        SelectRole(HealthInsurer);
-        SelectOption(InsurerField, firstInsurer.Name, requiredAdditionalOption: secondInsurer.Name);
-        SubmitAndConfirm(email);
-
-        var stored = ReadAccount(db, email);
-        Assert.AreEqual(HealthInsurer.Name, stored.Role);
-        Assert.AreEqual<int?>(firstInsurer.Id, stored.InsurerId);
+        CollectionAssert.AreEquivalent(expected, actual);
+        Assert.AreEqual(0, Browser.FindElements(InsurerField).Count);
     }
 
-    // Link two accounts to the same insurer and check that no new insurer record is created.
+    // An old client cannot create an insurer account via either account-creation endpoint.
     [TestMethod]
-    public void TC_9_6_3_01_ReusesInsurerForBothAccounts()
+    [DataRow("SystemAdministrator", "/api/admin/accounts")]
+    [DataRow("AdministrativeStaff", "/api/admin/accounts")]
+    [DataRow("SystemAdministrator", "/api/users/create")]
+    public async Task RejectsInsurerRoleWithoutCreatingAnAccount(string creatorRole, string path)
     {
-        OpenAsAdministrativeStaff();
-        using var db = OpenConnection();
-        var insurer = CreateInsurer(db);
-        var before = CountInsurers(db);
-
-        foreach (var email in new[] { TestEmail(), TestEmail() })
+        OpenAsStaff(creatorRole);
+        var token = ((IJavaScriptExecutor)Browser).ExecuteScript("return localStorage.getItem('token');") as string;
+        Assert.IsNotNull(token);
+        using var client = new HttpClient { BaseAddress = new Uri(Browser.Url) };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var email = TestEmail();
+        using var response = await client.PostAsJsonAsync(path, new
         {
-            Open(AccountPath);
-            FillAccount(email);
-            SelectRole(HealthInsurer);
-            SelectOption(InsurerField, insurer.Name);
-            SubmitAndConfirm(email);
-            var stored = ReadAccount(db, email);
-            Assert.AreEqual(HealthInsurer.Name, stored.Role);
-            Assert.AreEqual<int?>(insurer.Id, stored.InsurerId);
-        }
+            firstName = FirstName, lastName = LastName, email, roleName = "HealthInsurer", healthInsurerId = 1
+        });
 
-        Assert.AreEqual(before, CountInsurers(db), "Account creation must reuse the existing insurer.");
-    }
-
-    // Check that a missing insurer triggers a warning and prevents account creation.
-    [TestMethod]
-    public void TC_9_6_4_01_RejectsHealthInsurerAccountWithoutInsurer()
-    {
-        OpenAsAdministrativeStaff();
+        Assert.AreEqual(HttpStatusCode.BadRequest, response.StatusCode);
+        StringAssert.Contains(await response.Content.ReadAsStringAsync(), "rol");
         using var db = OpenConnection();
-        _ = CreateInsurer(db);
-        var email = TestEmail();
-
-        Open(AccountPath);
-        FillAccount(email);
-        SelectRole(HealthInsurer);
-        _ = FindVisible(InsurerField);
-        ClickSubmit();
-
-        var warning = ReadWarning();
-        StringAssert.Contains(warning.ToLowerInvariant(), "zorgverzekeraar");
-        Assert.IsTrue(
-            warning.Contains("verplicht", StringComparison.OrdinalIgnoreCase) ||
-            warning.Contains("kies", StringComparison.OrdinalIgnoreCase) ||
-            warning.Contains("selecteer", StringComparison.OrdinalIgnoreCase),
-            "The warning must explain that selecting an insurer is required.");
         Assert.AreEqual(0, CountAccounts(db, email));
     }
 
-    // Check that switching to Specialist hides the insurer field and saves the account without an insurer link.
+    // Switching from GP to specialist must clear the practice and keep only the specialty.
     [TestMethod]
-    public void TC_9_6_5_01_ClearsInsurerWhenSwitchingToSpecialist()
+    public void SwitchingToSpecialistClearsPractice()
     {
-        OpenAsAdministrativeStaff();
         using var db = OpenConnection();
-        var insurer = CreateInsurer(db);
+        var practice = CreatePractice(db);
         var specialty = CreateSpecialty(db);
         var email = TestEmail();
 
-        Open(AccountPath);
+        OpenAsStaff(AdministrativeStaff.Name);
         FillAccount(email);
-        SelectRole(HealthInsurer);
-        SelectOption(InsurerField, insurer.Name);
+        SelectRole(GeneralPractitioner);
+        SelectOption(By.Id("account-practice"), practice);
         SelectRole(Specialist);
-        Wait.Until(driver => !driver.FindElements(InsurerField).Any(element => element.Displayed));
+        Assert.AreEqual(0, Browser.FindElements(By.Id("account-practice")).Count);
         SelectOption(By.Id("account-specialty"), specialty);
         SubmitAndConfirm(email);
-
-        var stored = ReadAccount(db, email);
-        Assert.AreEqual(Specialist.Name, stored.Role);
-        Assert.IsNull(stored.InsurerId);
+        Assert.AreEqual(Specialist.Name, ReadAccount(db, email).Role);
     }
 
     // Check that an existing email triggers a warning and leaves the original account and role intact.
     [TestMethod]
     public void TC_9_6_6_01_RejectsDuplicateEmail()
     {
-        OpenAsAdministrativeStaff();
+        OpenAsStaff(AdministrativeStaff.Name);
         using var db = OpenConnection();
         var email = TestEmail();
         var specialty = CreateSpecialty(db);
@@ -179,7 +147,7 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
     [TestMethod]
     public void TC_9_6_7_01_ActivatesInvitationAndUsesAssignedRole()
     {
-        OpenAsAdministrativeStaff();
+        OpenAsStaff(AdministrativeStaff.Name);
         using var db = OpenConnection();
         var practice = CreatePractice(db);
         var email = TestEmail();
@@ -214,19 +182,19 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.AreEqual(GeneralPractitioner.Name, ReadAccount(db, email).Role);
     }
 
-    private void OpenAsAdministrativeStaff()
+    private void OpenAsStaff(string creatorRole)
     {
         var email = TestEmail();
         var password = TestPassword();
         using (var db = OpenConnection())
-            CreateActiveAccount(db, AdministrativeStaff.Name, email, password);
+            CreateActiveAccount(db, creatorRole, email, password);
 
         Login(email, password);
         Open(AccountPath);
         Wait.Until(driver => new Uri(driver.Url).AbsolutePath == "/access-denied" ||
             driver.FindElements(EmailField).Any(element => element.Displayed));
         Assert.AreEqual(AccountPath, new Uri(Browser.Url).AbsolutePath,
-            "An administrative employee must be allowed to open the staff account form.");
+            $"{creatorRole} must be allowed to open the staff account form.");
         _ = FindVisible(RoleField, requireEnabled: true);
     }
 
@@ -242,16 +210,12 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         SelectOption(RoleField, role.Label, alternativeLabel: role.Name);
     }
 
-    private void SelectOption(By selector, string label, string? requiredAdditionalOption = null,
-        string? alternativeLabel = null)
+    private void SelectOption(By selector, string label, string? alternativeLabel = null)
     {
         var field = FindVisible(selector, requireEnabled: true);
         if (field.TagName == "select")
         {
             var nativeOptions = field.FindElements(By.TagName("option"));
-            if (requiredAdditionalOption is not null)
-                Assert.IsTrue(nativeOptions.Any(option => option.Text.Trim() == requiredAdditionalOption),
-                    $"The list must include {requiredAdditionalOption}.");
             var option = nativeOptions.FirstOrDefault(option =>
                 option.Text.Trim() == label || option.Text.Trim() == alternativeLabel);
             Assert.IsNotNull(option, $"The list must include {label}.");
@@ -263,9 +227,6 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.IsFalse(string.IsNullOrWhiteSpace(listId), "The dropdown must identify its options.");
         field.Click();
         var options = FindVisible(By.Id(listId)).FindElements(By.CssSelector("[role='option']"));
-        if (requiredAdditionalOption is not null)
-            Assert.IsTrue(options.Any(option => option.Displayed && option.Text.Trim() == requiredAdditionalOption),
-                $"The list must include {requiredAdditionalOption}.");
         var selected = options.FirstOrDefault(option => option.Displayed &&
             (option.Text.Trim() == label || option.Text.Trim() == alternativeLabel));
         Assert.IsNotNull(selected, $"The list must include {label}.");
@@ -345,18 +306,6 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         Assert.AreEqual(1, command.ExecuteNonQuery(), $"The test role {role} must exist.");
     }
 
-    private static (int Id, string Name) CreateInsurer(SqlConnection db)
-    {
-        var name = $"Testverzekeraar {RandomSuffix()}";
-        using var command = db.CreateCommand();
-        command.CommandText = """
-            INSERT INTO dbo.HealthInsurer (Name) VALUES (@name);
-            SELECT CONVERT(int, SCOPE_IDENTITY());
-            """;
-        command.Parameters.Add("@name", SqlDbType.NVarChar, 150).Value = name;
-        return ((int)command.ExecuteScalar()!, name);
-    }
-
     private static string CreateSpecialty(SqlConnection db)
     {
         var name = $"Testspecialisme {RandomSuffix()}";
@@ -394,13 +343,6 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
         return name;
     }
 
-    private static int CountInsurers(SqlConnection db)
-    {
-        using var command = db.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM dbo.HealthInsurer;";
-        return (int)command.ExecuteScalar()!;
-    }
-
     private static int CountAccounts(SqlConnection db, string email)
     {
         using var command = db.CreateCommand();
@@ -413,17 +355,15 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
     {
         using var command = db.CreateCommand();
         command.CommandText = """
-            SELECT role.Name, u.FirstName, u.LastName, link.HealthInsurerId
+            SELECT role.Name, u.FirstName, u.LastName
             FROM dbo.AppUser AS u
             JOIN dbo.Role AS role ON role.RoleId = u.RoleId
-            LEFT JOIN dbo.HealthInsurerUser AS link ON link.UserId = u.UserId
             WHERE u.Email = @email;
             """;
         command.Parameters.Add("@email", SqlDbType.NVarChar, 255).Value = email;
         using var reader = command.ExecuteReader();
         Assert.IsTrue(reader.Read(), "The submitted staff account should exist in the test database.");
-        return new StaffAccount(reader.GetString(0), reader.GetString(1), reader.GetString(2),
-            reader.IsDBNull(3) ? null : reader.GetInt32(3));
+        return new StaffAccount(reader.GetString(0), reader.GetString(1), reader.GetString(2));
     }
 
     private static string TestEmail() => $"staff-96-{RandomSuffix()}@example.invalid";
@@ -432,5 +372,5 @@ public sealed class US_9_6_StaffAccountTests : StorySeleniumTestBase
 
     private sealed record RoleChoice(string Name, string Label);
 
-    private sealed record StaffAccount(string Role, string FirstName, string LastName, int? InsurerId);
+    private sealed record StaffAccount(string Role, string FirstName, string LastName);
 }

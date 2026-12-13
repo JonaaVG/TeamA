@@ -63,14 +63,6 @@ namespace GentleHealersApi.Controllers
             return Ok(await _practiceService.GetAvailablePracticesAsync(administratorUserId));
         }
 
-        /// <summary>Returns existing insurers for assigning a HealthInsurer account.</summary>
-        [HttpGet("health-insurers")]
-        [ProducesResponseType(typeof(List<HealthInsurerOptionDto>), StatusCodes.Status200OK)]
-        public async Task<ActionResult<List<HealthInsurerOptionDto>>> GetAvailableHealthInsurers()
-        {
-            return Ok(await _userService.GetAvailableHealthInsurersAsync(User.GetUserIdFromClaims()));
-        }
-
         private async Task<List<RoleDto>> GetAssignableRolesAsync()
         {
             var roles = await _roleService.GetAccountCreationRolesAsync();
@@ -106,8 +98,6 @@ namespace GentleHealersApi.Controllers
                 selectedRole.Name, "Specialist", StringComparison.OrdinalIgnoreCase);
             bool isGeneralPractitioner = string.Equals(
                 selectedRole.Name, "GeneralPractitioner", StringComparison.OrdinalIgnoreCase);
-            bool isHealthInsurer = string.Equals(
-                selectedRole.Name, "HealthInsurer", StringComparison.OrdinalIgnoreCase);
 
             if (isSpecialist && dto.SpecialtyId is null)
             {
@@ -129,16 +119,6 @@ namespace GentleHealersApi.Controllers
                 return BadRequest(new { message = "Een huisartsenpraktijk kan alleen aan een GeneralPractitioner-account worden gekoppeld." });
             }
 
-            if (isHealthInsurer && dto.HealthInsurerId is null)
-            {
-                return BadRequest(new { message = "Kies een zorgverzekeraar voor het zorgverzekeraarsaccount." });
-            }
-
-            if (!isHealthInsurer && dto.HealthInsurerId is not null)
-            {
-                return BadRequest(new { message = "Een zorgverzekeraar kan alleen aan een zorgverzekeraarsaccount worden gekoppeld." });
-            }
-
             try
             {
                 int creatorUserId = User.GetUserIdFromClaims();
@@ -156,8 +136,6 @@ namespace GentleHealersApi.Controllers
                         userDto, creatorUserId, dto.SpecialtyId!.Value),
                     "GENERALPRACTITIONER" => await _userService.CreateGeneralPractitionerAccountAsync(
                         userDto, creatorUserId, dto.PracticeId!.Value),
-                    "HEALTHINSURER" => await _userService.CreateHealthInsurerAccountAsync(
-                        userDto, creatorUserId, dto.HealthInsurerId!.Value),
                     _ => await _userService.CreateUserAsync(userDto, creatorUserId)
                 };
 

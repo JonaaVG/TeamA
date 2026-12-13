@@ -61,8 +61,7 @@ namespace GentleHealersApi.Services
                     N'GeneralPractitioner',
                     N'Specialist',
                     N'Nurse',
-                    N'AdministrativeStaff',
-                    N'HealthInsurer'
+                    N'AdministrativeStaff'
                 )
                 ORDER BY Name;
                 """;

@@ -30,21 +30,6 @@ public sealed class PatientProfileController(IPatientProfileService profileServi
         }
     }
 
-    [HttpGet("health-insurers")]
-    [ProducesResponseType(typeof(IReadOnlyList<PatientProfileHealthInsurerDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<PatientProfileHealthInsurerDto>>> GetHealthInsurers(
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Ok(await profileService.GetHealthInsurersAsync(User.GetUserIdFromClaims(), cancellationToken));
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return Unauthorized();
-        }
-    }
-
     [HttpPut]
     [ProducesResponseType(typeof(PatientProfileDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<PatientProfileDto>> Update(
@@ -53,10 +38,6 @@ public sealed class PatientProfileController(IPatientProfileService profileServi
         try
         {
             return Ok(await profileService.UpdateProfileAsync(User.GetUserIdFromClaims(), profile, cancellationToken));
-        }
-        catch (ArgumentException exception)
-        {
-            return BadRequest(new { message = exception.Message });
         }
         catch (InvalidOperationException exception)
         {
