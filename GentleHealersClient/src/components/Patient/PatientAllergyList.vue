@@ -19,7 +19,7 @@
 
             <p class="sr-only">{{ summary }}</p>
 
-            <div class="max-h-80 overflow-auto">
+            <div class="hidden max-h-80 overflow-auto sm:block">
                 <!-- No table semantics: avoids "row 1 of 6" and repeated row headers -->
                 <table role="presentation" class="w-full text-left text-sm">
                     <!-- Headers are already part of each row text -->
@@ -73,6 +73,24 @@
                     </tbody>
                 </table>
             </div>
+
+            <ul class="space-y-3 sm:hidden" :aria-label="t.tableLabel">
+                <li v-for="item in items" :key="`mobile-${item.allergyId}`" class="rounded-lg border border-slate-200 p-3">
+                    <h3 class="font-bold text-blue-950">{{ item.substance }}</h3>
+                    <dl class="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                        <div><dt class="font-semibold text-slate-700">{{ t.colSeverity }}</dt><dd class="break-words">{{ severityText(item) }}</dd></div>
+                        <div><dt class="font-semibold text-slate-700">{{ t.colActive }}</dt><dd>{{ item.isActive ? t.yes : t.no }}</dd></div>
+                        <div><dt class="font-semibold text-slate-700">{{ t.colStoppedAt }}</dt><dd>{{ item.stoppedAt ? formatDate(item.stoppedAt) : t.notStopped }}</dd></div>
+                        <div><dt class="font-semibold text-slate-700">{{ t.colRegisteredAt }}</dt><dd>{{ formatDate(item.registeredAt) }}</dd></div>
+                    </dl>
+                    <RouterLink v-if="canEdit"
+                        :to="{ name: 'patient-allergy-edit', params: { patientId, allergyId: item.allergyId } }"
+                        :aria-label="`${t.editButton}. ${rowText(item)}`"
+                        class="mt-3 inline-flex rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm font-bold text-blue-950 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-950">
+                        {{ t.editButton }}
+                    </RouterLink>
+                </li>
+            </ul>
 
             <!-- Target of the skip link; the next Tab continues after the table -->
             <p id="allergy-end" ref="listEnd" tabindex="-1" class="sr-only focus:not-sr-only focus:text-sm">

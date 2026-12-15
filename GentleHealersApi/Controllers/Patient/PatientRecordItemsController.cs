@@ -33,7 +33,7 @@ public sealed class PatientRecordItemsController(IPatientRecordItemService recor
     }
 
     [HttpPost]
-    [Authorize(Roles = "GeneralPractitioner,Specialist")]
+    [Authorize(Roles = "GeneralPractitioner,Specialist,Nurse")]
     [ProducesResponseType(typeof(PatientRecordItemDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
@@ -44,7 +44,9 @@ public sealed class PatientRecordItemsController(IPatientRecordItemService recor
         {
             var item = await recordItems.AddAsync(
                 patientId, request, User.GetUserIdFromClaims(), cancellationToken);
-            return CreatedAtAction(nameof(Get), new { patientId }, item);
+            return User.IsInRole("Nurse")
+                ? StatusCode(StatusCodes.Status201Created, item)
+                : CreatedAtAction(nameof(Get), new { patientId }, item);
         }
         catch (ArgumentException exception)
         {
@@ -65,7 +67,7 @@ public sealed class PatientRecordItemsController(IPatientRecordItemService recor
     }
 
     [HttpPost("with-document")]
-    [Authorize(Roles = "GeneralPractitioner,Specialist")]
+    [Authorize(Roles = "GeneralPractitioner,Specialist,Nurse")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(MaximumRequestSizeBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaximumRequestSizeBytes)]
@@ -79,7 +81,9 @@ public sealed class PatientRecordItemsController(IPatientRecordItemService recor
         {
             var item = await recordItems.AddFormAsync(
                 patientId, request, User.GetUserIdFromClaims(), cancellationToken);
-            return CreatedAtAction(nameof(Get), new { patientId }, item);
+            return User.IsInRole("Nurse")
+                ? StatusCode(StatusCodes.Status201Created, item)
+                : CreatedAtAction(nameof(Get), new { patientId }, item);
         }
         catch (ArgumentException exception)
         {

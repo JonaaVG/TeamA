@@ -30,7 +30,7 @@
           <p v-else-if="documents.length === 0" class="text-sm text-slate-500">{{ t.documentsEmpty }}</p>
 
           <ul v-else class="flex flex-col gap-2">
-            <li v-for="document in documents" :key="document.recordItemId"
+            <li v-for="document in visibleDocuments" :key="document.recordItemId"
               class="grid grid-cols-1 items-center gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
               <div>
                 <p class="font-bold text-blue-950">{{ document.title }}</p>
@@ -42,16 +42,44 @@
               </div>
               <div v-if="document.fileName">
                 <RouterLink :to="{ name: 'patient-document-detail', params: { patientId, recordItemId: document.recordItemId } }"
+                  :aria-label="`${t.viewDocument}: ${document.title}`"
                   class="rounded-lg border border-blue-800 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">
                   {{ t.viewDocument }}
                 </RouterLink>
               </div>
               <RouterLink v-else :to="{ name: 'patient-document-detail', params: { patientId, recordItemId: document.recordItemId } }"
+                :aria-label="`${t.viewDocument}: ${document.title}`"
                 class="rounded-lg border border-blue-800 px-4 py-2 text-center text-sm font-bold text-blue-950 hover:bg-blue-50">
                 {{ t.viewDocument }}
               </RouterLink>
             </li>
           </ul>
+
+          <nav
+            v-if="!documentsLoading && !documentsError && documentPageCount > 1"
+            class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"
+            :aria-label="t.documentsPaginationLabel"
+          >
+            <button
+              type="button"
+              :disabled="documentPage <= 1"
+              class="rounded-lg border border-blue-800 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+              @click="goToDocumentPage(documentPage - 1)"
+            >
+              {{ t.documentsPreviousPage }}
+            </button>
+            <span class="text-sm text-slate-700" aria-live="polite">
+              {{ t.documentsPageOf.replace('{page}', String(documentPage)).replace('{total}', String(documentPageCount)) }}
+            </span>
+            <button
+              type="button"
+              :disabled="documentPage >= documentPageCount"
+              class="rounded-lg border border-blue-800 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+              @click="goToDocumentPage(documentPage + 1)"
+            >
+              {{ t.documentsNextPage }}
+            </button>
+          </nav>
         </section>
       </div>
     </div>
@@ -76,6 +104,13 @@ const errorMessage = ref('')
 const documents = ref([])
 const documentsLoading = ref(false)
 const documentsError = ref('')
+const documentPage = ref(1)
+const documentPageSize = 5
+const documentPageCount = computed(() => Math.max(1, Math.ceil(documents.value.length / documentPageSize)))
+const visibleDocuments = computed(() => {
+  const start = (documentPage.value - 1) * documentPageSize
+  return documents.value.slice(start, start + documentPageSize)
+})
 const claims = computed(() => {
   const token = localStorage.getItem('token')
   return token ? parseJwt(token) : null
@@ -86,9 +121,15 @@ const canAddRecord = computed(() =>
 
 const formatDate = (value) => new Date(value).toLocaleDateString('nl-NL')
 
+function goToDocumentPage(page) {
+  if (page < 1 || page > documentPageCount.value) return
+  documentPage.value = page
+}
+
 async function loadDocuments() {
   documentsLoading.value = true
   documentsError.value = ''
+  documentPage.value = 1
   try {
     documents.value = await getPatientDocuments(patientId.value)
   } catch (error) {

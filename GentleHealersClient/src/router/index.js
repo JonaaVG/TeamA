@@ -214,7 +214,7 @@ const routes = [
     path: '/patienten/:patientId/dossier/toevoegen',
     name: 'patient-record-add',
     component: () => import('../views/Patient/PatientRecordAddPage.vue'),
-    meta: { auth: true, roles: ['GeneralPractitioner', 'Specialist'] },
+    meta: { auth: true, roles: ['GeneralPractitioner', 'Specialist', 'Nurse'] },
     props: (route) => ({ patientId: Number(route.params.patientId) }),
   },
   {

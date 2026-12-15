@@ -122,7 +122,7 @@ namespace GentleHealersApi.Controllers
         /// <summary>
         /// Searches patients by BSN (digits only) or by first/last name.
         /// </summary>
-        [Authorize(Roles = "GeneralPractitioner,Nurse,Specialist,AdministrativeStaff")]
+        [Authorize(Roles = "GeneralPractitioner,Specialist,AdministrativeStaff")]
         [HttpGet("search")]
         [ProducesResponseType(typeof(IEnumerable<PatientSearchResultDto>), StatusCodes.Status200OK)]
         public async Task<ActionResult<IEnumerable<PatientSearchResultDto>>> Search(
@@ -146,7 +146,24 @@ namespace GentleHealersApi.Controllers
             }
         }
 
-        [Authorize(Roles = "GeneralPractitioner,Specialist")]
+        /// <summary>
+        /// Search patients for a nurse's add-only record-entry workflow.
+        /// Only name, email and patient ID are returned.
+        /// </summary>
+        [Authorize(Roles = "Nurse")]
+        [HttpGet("nurse-search")]
+        [ProducesResponseType(typeof(NursePatientSearchPageDto), StatusCodes.Status200OK)]
+        public async Task<ActionResult<NursePatientSearchPageDto>> SearchForNurse(
+            [FromQuery] string? query,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20)
+        {
+            var results = await _patientService.SearchPatientsForNurseAsync(
+                query, User.GetUserIdFromClaims(), page, pageSize);
+            return Ok(results);
+        }
+
+        [Authorize(Roles = "GeneralPractitioner,Specialist,Nurse")]
         [HttpGet("{patientId:int}/record-summary")]
         [ProducesResponseType(typeof(PatientRecordPatientDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]

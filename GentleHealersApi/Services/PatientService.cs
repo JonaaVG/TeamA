@@ -179,6 +179,83 @@ namespace GentleHealersApi.Services
             return results;
         }
 
+        /// <summary>
+        /// Nurses can search all patients for add-only record entry. This projection
+        /// deliberately returns only the identity fields permitted by Story 3.6.4.
+        /// Row visibility is still restricted by Patient RLS.
+        /// </summary>
+        public async Task<NursePatientSearchPageDto> SearchPatientsForNurseAsync(
+            string? query, int userId, int page, int pageSize)
+        {
+            const int maximumPageSize = 50;
+            page = Math.Max(page, 1);
+            pageSize = Math.Clamp(pageSize, 1, maximumPageSize);
+            var offset = (long)(page - 1) * pageSize;
+
+            var cleanQuery = query?.Trim() ?? string.Empty;
+            var terms = cleanQuery
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Take(MaxSearchTerms)
+                .Select(term => term.Length > MaxTermLength ? term[..MaxTermLength] : term)
+                .ToArray();
+
+            await using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+            await using var command = new SqlCommand { Connection = connection };
+            command.Parameters.Add("@Offset", SqlDbType.BigInt).Value = offset;
+            command.Parameters.Add("@PageSize", SqlDbType.Int).Value = pageSize;
+
+            var sql = new StringBuilder(@"
+                SELECT COUNT_BIG(1)
+                FROM dbo.Patient AS p
+                INNER JOIN dbo.AppUser AS u ON u.UserId = p.UserId");
+
+            if (terms.Length > 0)
+            {
+                sql.Append(" WHERE ");
+                for (var i = 0; i < terms.Length; i++)
+                {
+                    if (i > 0) sql.Append(" AND ");
+                    sql.Append($"(u.FirstName LIKE @T{i} ESCAPE '\\' OR u.LastName LIKE @T{i} ESCAPE '\\' OR u.Email LIKE @T{i} ESCAPE '\\')");
+                    command.Parameters.Add($"@T{i}", SqlDbType.NVarChar, MaxTermLength * 2 + 2).Value =
+                        $"%{EscapeLike(terms[i])}%";
+                }
+            }
+
+            sql.Append(@";
+
+                SELECT p.PatientId, u.FirstName, u.LastName, u.Email
+                FROM dbo.Patient AS p
+                INNER JOIN dbo.AppUser AS u ON u.UserId = p.UserId");
+
+            if (terms.Length > 0)
+            {
+                sql.Append(" WHERE ");
+                for (var i = 0; i < terms.Length; i++)
+                {
+                    if (i > 0) sql.Append(" AND ");
+                    sql.Append($"(u.FirstName LIKE @T{i} ESCAPE '\\' OR u.LastName LIKE @T{i} ESCAPE '\\' OR u.Email LIKE @T{i} ESCAPE '\\')");
+                }
+            }
+
+            sql.Append(" ORDER BY u.LastName, u.FirstName, p.PatientId OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY");
+            command.CommandText = sql.ToString();
+
+            var results = new List<NursePatientSearchResultDto>();
+            await using var reader = await command.ExecuteReaderAsync();
+            var totalCount = await reader.ReadAsync() ? checked((int)reader.GetInt64(0)) : 0;
+            await reader.NextResultAsync();
+            while (await reader.ReadAsync())
+            {
+                results.Add(new NursePatientSearchResultDto(
+                    reader.GetInt32(0),
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3)));
+            }
+
+            return new NursePatientSearchPageDto(results, page, pageSize, totalCount);
+        }
+
         public async Task<PatientRecordPatientDto?> GetPatientRecordPatientAsync(int patientId, int userId)
         {
             using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
