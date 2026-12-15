@@ -179,6 +179,26 @@ namespace GentleHealersApi.Services
             return results;
         }
 
+        public async Task<PatientRecordPatientDto?> GetPatientRecordPatientAsync(int patientId, int userId)
+        {
+            using var connection = await _connectionFactory.GetAuthenticatedConnectionAsync(userId);
+            using var command = new SqlCommand(@"
+                SELECT p.PatientId, u.FirstName, u.LastName, u.Email
+                FROM dbo.Patient AS p
+                INNER JOIN dbo.AppUser AS u ON u.UserId = p.UserId
+                WHERE p.PatientId = @PatientId", connection);
+            command.Parameters.Add("@PatientId", SqlDbType.Int).Value = patientId;
+
+            using var reader = await command.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return null;
+
+            return new PatientRecordPatientDto(
+                reader.GetInt32(0),
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetString(3));
+        }
+
         private static string EscapeLike(string value) =>
             value.Replace("\\", "\\\\")
                  .Replace("%", "\\%")

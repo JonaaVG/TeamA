@@ -145,5 +145,23 @@ namespace GentleHealersApi.Controllers
                 return StatusCode(403, new { message = ex.Message });
             }
         }
+
+        [Authorize(Roles = "GeneralPractitioner,Specialist")]
+        [HttpGet("{patientId:int}/record-summary")]
+        [ProducesResponseType(typeof(PatientRecordPatientDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<PatientRecordPatientDto>> GetRecordSummary(int patientId)
+        {
+            try
+            {
+                var summary = await _patientService.GetPatientRecordPatientAsync(
+                    patientId, User.GetUserIdFromClaims());
+                return summary is null ? NotFound() : Ok(summary);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { message = ex.Message });
+            }
+        }
     }
 }

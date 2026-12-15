@@ -17,7 +17,13 @@
         <PatientAllergyList :patient-id="patientId" />
 
         <section aria-labelledby="documents-heading" class="rounded-xl border border-slate-300 bg-white p-4 shadow-xs sm:p-5">
-          <h2 id="documents-heading" class="mb-3 text-lg font-bold text-blue-950">{{ t.documentsHeading }}</h2>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="documents-heading" class="text-lg font-bold text-blue-950">{{ t.documentsHeading }}</h2>
+            <RouterLink v-if="canAddRecord" :to="{ name: 'patient-record-add', params: { patientId } }"
+              class="rounded-lg bg-blue-950 px-4 py-2 text-sm font-bold text-white hover:bg-blue-900">
+              + {{ t.addButton }}
+            </RouterLink>
+          </div>
 
           <p v-if="documentsLoading" role="status" class="text-sm text-slate-500">{{ t.documentsLoading }}</p>
           <p v-else-if="documentsError" role="alert" class="text-sm font-medium text-red-700">{{ documentsError }}</p>
@@ -32,12 +38,18 @@
               </div>
               <div>
                 <p class="text-xs font-bold text-blue-950">{{ t.attachment }}</p>
-                <p class="break-all text-xs text-slate-600">{{ document.fileName }}</p>
+                <p class="text-xs text-slate-600">{{ document.fileName ? t.attachmentAvailable : t.noAttachment }}</p>
               </div>
-              <button type="button" class="rounded-lg border border-blue-800 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50"
-                @click="viewDocument(document)">
+              <div v-if="document.fileName">
+                <RouterLink :to="{ name: 'patient-document-detail', params: { patientId, recordItemId: document.recordItemId } }"
+                  class="rounded-lg border border-blue-800 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50">
+                  {{ t.viewDocument }}
+                </RouterLink>
+              </div>
+              <RouterLink v-else :to="{ name: 'patient-document-detail', params: { patientId, recordItemId: document.recordItemId } }"
+                class="rounded-lg border border-blue-800 px-4 py-2 text-center text-sm font-bold text-blue-950 hover:bg-blue-50">
                 {{ t.viewDocument }}
-              </button>
+              </RouterLink>
             </li>
           </ul>
         </section>
@@ -47,12 +59,13 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import PatientMedicationList from '@/components/Patient/PatientMedicationList.vue'
 import PatientAllergyList from '@/components/Patient/PatientAllergyList.vue'
 import nl from '@/features/patients/nl.json'
 import { getPatientProfile } from '@/services/patientProfile'
 import { getPatientDocuments, getPatientDocumentContent } from '@/services/patientDocuments'
+import { parseJwt } from '@/services/JwtParser.js'
 
 const t = nl.record
 const props = defineProps({ patientId: { type: [Number, String], default: null } })
@@ -63,6 +76,13 @@ const errorMessage = ref('')
 const documents = ref([])
 const documentsLoading = ref(false)
 const documentsError = ref('')
+const claims = computed(() => {
+  const token = localStorage.getItem('token')
+  return token ? parseJwt(token) : null
+})
+const canAddRecord = computed(() =>
+  Boolean(props.patientId) && ['GeneralPractitioner', 'Specialist'].includes(claims.value?.role),
+)
 
 const formatDate = (value) => new Date(value).toLocaleDateString('nl-NL')
 
@@ -75,20 +95,6 @@ async function loadDocuments() {
     documentsError.value = error.response?.data?.message || t.documentsLoadError
   } finally {
     documentsLoading.value = false
-  }
-}
-
-async function viewDocument(document) {
-  const tab = window.open('about:blank', '_blank')
-  try {
-    const file = await getPatientDocumentContent(patientId.value, document.recordItemId)
-    const objectUrl = URL.createObjectURL(file)
-    if (tab) tab.location.href = objectUrl
-    else window.location.href = objectUrl
-    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000)
-  } catch (error) {
-    tab?.close()
-    documentsError.value = error.response?.data?.message || t.documentOpenError
   }
 }
 

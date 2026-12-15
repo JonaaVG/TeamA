@@ -18,5 +18,6 @@ namespace GentleHealersApi.Services.Interfaces
             SqlConnection connection, SqlTransaction transaction);
 
         Task<IEnumerable<PatientSearchResultDto>> SearchPatientsAsync(string? query, int userId);
+        Task<PatientRecordPatientDto?> GetPatientRecordPatientAsync(int patientId, int userId);
     }
 }
