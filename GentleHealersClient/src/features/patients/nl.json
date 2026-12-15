@@ -290,5 +290,69 @@
         "severityRequired": "Kies de ernst van de allergie."
       }
     }
+  },
+  "recordAccess": {
+    "title": "Toegang tot mijn dossier",
+    "intro": "Hier bepaalt u zelf welke zorgverleners uw dossier mogen inzien.",
+    "persistentNote": "Een zorgverlener houdt toegang, ook als de behandeling is afgerond, totdat u de toegang opzegt.",
+    "roles": {
+      "GeneralPractitioner": "Huisarts",
+      "Specialist": "Specialist",
+      "Nurse": "Verpleegkundige"
+    },
+    "via": {
+      "Patient": "Door u verleend",
+      "Appointment": "Via afspraak",
+      "Referral": "Via doorverwijzing",
+      "Practice": "Eigen huisartspraktijk"
+    },
+    "overview": {
+      "heading": "Zorgverleners met toegang",
+      "caption": "Zorgverleners die uw dossier mogen inzien",
+      "loading": "Gegevens worden geladen...",
+      "empty": "Er zijn geen zorgverleners met toegang.",
+      "alwaysAccess": "Heeft altijd toegang (uw huisartspraktijk)",
+      "noDate": "Altijd",
+      "columns": {
+        "name": "Naam",
+        "role": "Functie",
+        "since": "Toegang sinds",
+        "via": "Verleend via",
+        "action": "Actie"
+      }
+    },
+    "grant": {
+      "heading": "Toegang verlenen",
+      "description": "Zoek een arts of andere zorgverlener en geef toegang tot uw dossier.",
+      "button": "Toegang verlenen",
+      "buttonLabel": "Toegang verlenen aan {name}",
+      "success": "{name} heeft nu toegang tot uw dossier."
+    },
+    "search": {
+      "label": "Naam van de zorgverlener",
+      "button": "Zoeken",
+      "searching": "Zoeken...",
+      "noResults": "Geen zorgverleners gevonden die nog geen toegang hebben.",
+      "resultCount": "{count} zorgverleners gevonden."
+    },
+    "revoke": {
+      "button": "Toegang opzeggen",
+      "buttonLabel": "Toegang opzeggen voor {name}",
+      "dialogTitle": "Toegang opzeggen?",
+      "dialogText": "{name} kan uw dossier daarna niet meer openen. De toegang van andere zorgverleners blijft ongewijzigd.",
+      "keep": "Toegang behouden",
+      "confirm": "Toegang opzeggen",
+      "success": "De toegang van {name} is opgezegd.",
+      "appointmentsWarningOne": "U heeft nog 1 geplande afspraak met deze zorgverlener. Deze afspraak wordt geannuleerd.",
+      "appointmentsWarningMany": "U heeft nog {count} geplande afspraken met deze zorgverlener. Deze afspraken worden geannuleerd.",
+      "appointmentsCancelled": "Geannuleerde afspraken: {count}."
+    },
+    "errors": {
+      "load": "De toegangsgegevens konden niet worden geladen.",
+      "search": "Zoeken is mislukt. Probeer het opnieuw.",
+      "searchTooShort": "Vul minimaal 2 tekens in.",
+      "grant": "Toegang verlenen is mislukt.",
+      "revoke": "Toegang opzeggen is mislukt."
+    }
   }
 }

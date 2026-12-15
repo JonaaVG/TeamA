@@ -189,6 +189,10 @@ const roleMenuSections = computed(() => {
         label: 'Afspraken',
         items: [{ label: 'Afspraken', to: '/patient/afspraken' }],
       },
+      {
+        label: 'Medisch dossier',
+        items: [{ label: 'Toegang beheren', to: '/patient/toegang' }],
+      },
     ]
   }
 
