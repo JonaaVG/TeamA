@@ -4,7 +4,7 @@
       <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 id="page-title" tabindex="-1" class="text-2xl font-bold text-blue-950">
-            {{ patientName || t.title }}
+            {{ t.title }}
           </h1>
         </div>
       </header>
@@ -13,6 +13,13 @@
       <p v-else-if="errorMessage" role="alert" class="mb-4 text-sm font-medium text-red-700">{{ errorMessage }}</p>
 
       <div v-else-if="patientId" class="flex flex-col gap-4">
+        <section v-if="patientName" aria-labelledby="record-patient-heading" class="rounded-xl border border-slate-300 bg-white p-4 shadow-xs sm:p-5">
+          <h2 id="record-patient-heading" class="mb-2 text-sm font-bold text-blue-950">{{ t.selectedPatient }}</h2>
+          <div class="grid gap-2 text-sm sm:grid-cols-2">
+            <p class="break-words font-semibold text-blue-950">{{ patientName }}</p>
+            <p class="break-all text-slate-700">{{ patientEmail }}</p>
+          </div>
+        </section>
         <PatientMedicationList :patient-id="patientId" />
         <PatientAllergyList :patient-id="patientId" />
 
@@ -92,13 +99,14 @@ import PatientMedicationList from '@/components/Patient/PatientMedicationList.vu
 import PatientAllergyList from '@/components/Patient/PatientAllergyList.vue'
 import nl from '@/features/patients/nl.json'
 import { getPatientProfile } from '@/services/patientProfile'
-import { getPatientDocuments, getPatientDocumentContent } from '@/services/patientDocuments'
+import { getPatientDocuments, getPatientRecordPatient } from '@/services/patientDocuments'
 import { parseJwt } from '@/services/JwtParser.js'
 
 const t = nl.record
 const props = defineProps({ patientId: { type: [Number, String], default: null } })
 const patientId = ref(props.patientId ? Number(props.patientId) : null)
 const patientName = ref('')
+const patientEmail = ref('')
 const isLoading = ref(true)
 const errorMessage = ref('')
 const documents = ref([])
@@ -145,7 +153,12 @@ onMounted(async () => {
       const profile = await getPatientProfile()
       patientId.value = profile.patientId
       patientName.value = `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim()
+      patientEmail.value = profile.email ?? ''
       if (!patientId.value) errorMessage.value = t.profileMissing
+    } else {
+      const profile = await getPatientRecordPatient(patientId.value)
+      patientName.value = `${profile.firstName ?? ''} ${profile.lastName ?? ''}`.trim()
+      patientEmail.value = profile.email ?? ''
     }
     if (patientId.value) await loadDocuments()
   } catch (error) {
