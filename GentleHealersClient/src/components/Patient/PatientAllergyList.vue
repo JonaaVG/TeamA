@@ -1,12 +1,15 @@
 <template>
-    <section aria-labelledby="allergy-heading"
+    <section aria-labelledby="allergy-heading" :aria-busy="isLoading"
         class="rounded-xl border border-slate-300 bg-white p-4 shadow-xs sm:p-5">
         <h2 id="allergy-heading" class="mb-3 text-lg font-bold text-blue-950">{{ t.heading }}</h2>
 
         <p v-if="errorMessage" role="alert" class="mb-3 text-sm font-medium text-red-700">{{ errorMessage }}</p>
 
-        <p v-if="isLoading" class="text-sm text-slate-500">{{ t.loading }}</p>
-        <p v-else-if="!items.length && !errorMessage" class="text-sm text-slate-500">{{ t.empty }}</p>
+        <p v-if="isLoading" role="status" aria-live="polite" aria-atomic="true" class="text-sm text-slate-500">{{ t.loading }}</p>
+        <p v-else-if="!items.length && !errorMessage" role="status" aria-live="polite" class="text-sm text-slate-500">{{ t.empty }}</p>
+        <p v-if="!isLoading && !errorMessage && items.length > 0" class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {{ items.length }} {{ items.length === 1 ? 'allergie geladen.' : 'allergieën geladen.' }}
+        </p>
 
         <div v-else-if="items.length" class="max-h-80 overflow-auto" tabindex="0" role="region"
     aria-labelledby="allergy-heading">
@@ -34,7 +37,7 @@
                                 {{ item.isActive ? t.yes : t.no }}
                             </span>
                         </td>
-                        <td>{{ item.stoppedAt ? new Date(item.stoppedAt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-' }}</td>
+                        <td>{{ item.stoppedAt ? new Date(item.stoppedAt).toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Niet gestopt' }}</td>
                         <td class="py-2 pr-3 whitespace-nowrap">{{ formatDate(item.registeredAt) }}</td>
                         <!-- Only the general practitioner sees the action buttons -->
                         <td v-if="canEdit" class="py-2 text-right whitespace-nowrap">
@@ -114,7 +117,7 @@ const claims = computed(() => {
 const canEdit = computed(() => claims.value?.role === 'GeneralPractitioner')
 
 const items = ref([])
-const isLoading = ref(false)
+const isLoading = ref(true)
 const errorMessage = ref('')
 const confirmingId = ref(null) // allergyId of the row that waits for confirmation
 

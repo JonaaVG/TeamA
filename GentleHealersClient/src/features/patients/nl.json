@@ -184,6 +184,7 @@
     "documentsEmpty": "Er zijn nog geen documenten beschikbaar.",
     "documentsLoadError": "Documenten konden niet worden geladen.",
     "attachment": "Bijlage",
+    "documentDate": "Datum",
     "viewDocument": "Bekijken",
     "documentOpenError": "Het document kon niet worden geopend."
   },
