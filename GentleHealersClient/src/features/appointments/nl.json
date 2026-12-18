@@ -44,10 +44,12 @@
       "rescheduleFor": "Afspraak verzetten: {when}",
       "changeStatusFor": "Status wijzigen van afspraak: {when}",
       "addTreatmentCodeFor": "Behandelcode toevoegen aan afspraak: {when}",
-      "planFollowUpFor": "Vervolgafspraak plannen na afspraak: {when}"
+      "planFollowUpFor": "Vervolgafspraak plannen na afspraak: {when}",
+      "canCancel": false,
+      "cancelBlockedReason": "TooLate"
     },
     "cancelBlocked": {
-      "WithinNotice": {
+      "TooLate": {
         "patient": "Binnen {hours} uur voor de afspraak kun je niet meer annuleren of verzetten. Kom je niet opdagen, dan ontvang je een rekening.",
         "specialist": "Binnen {hours} uur voor de afspraak kun je zelf niet annuleren. Neem contact op met een administratief medewerker."
       }

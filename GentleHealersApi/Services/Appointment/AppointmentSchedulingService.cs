@@ -80,54 +80,6 @@ public sealed class AppointmentSchedulingService : IAppointmentSchedulingService
             NormalizeWeekStart(weekStart), applyBookingNotice: true, ct);
     }
 
-    private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
-        SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
-        DateTime from, bool applyBookingNotice, CancellationToken ct)
-    {
-        var to = from.AddDays(7);
-        var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
-
-        // Appointments of other patients are not visible to the caller, so read them
-        // through the specialist's own connection (read-only).
-        var busy = new List<(DateTime Start, DateTime End)>();
-        await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
-        {
-            busy.AddRange(await LoadAppointmentsAsync(specialistConn, specialist.SpecialistId, from, to, ct));
-            busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
-        }
-
-        // The minimum notice only applies to online booking by patients, not to specialists
-        var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
-        var earliestBookable = NowLocal().AddHours(noticeHours);
-
-        var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
-        var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
-
-        var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
-        var calendarChecked = status == CalendarLookupStatus.Ok;
-        var calendarUnavailable = status == CalendarLookupStatus.Unavailable;
-        if (calendarChecked)
-        {
-            foreach (var (start, end) in periods)
-            {
-                busy.Add((
-                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
-                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
-            }
-        }
-
-        var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
-        if (calendarUnavailable)
-        {
-            // Do not present slots as free when the specialist has an agenda connection
-            // but the free/busy check could not be completed.
-            days = days.Select(day => day with { Slots = [] }).ToList();
-        }
-
-        return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days,
-            calendarUnavailable);
-    }
-
     public async Task<FollowUpContextDto?> GetFollowUpContextAsync(
         int userId, int patientId, int previousAppointmentId, CancellationToken ct)
     {
@@ -950,44 +902,47 @@ WHERE a.AppointmentId = @AppointmentId
     // 2a. BuildWeekScheduleAsync: new optional parameter, passed on to LoadAppointmentsAsync.
     //     Only the signature and the LoadAppointmentsAsync line change, the rest stays as it was.
     private async Task<WeekScheduleDto> BuildWeekScheduleAsync(
-        SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
-        DateTime from, bool applyBookingNotice, CancellationToken ct, int? ignoreAppointmentId = null)
+    SqlConnection connection, SpecialistRow specialist, int locationId, int durationQuarters,
+    DateTime from, bool applyBookingNotice, CancellationToken ct, int? ignoreAppointmentId = null)
+{
+    var to = from.AddDays(7);
+    var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
+
+    // Appointments of other patients are not visible to the caller, so read them
+    // through the specialist's own connection (read-only).
+    var busy = new List<(DateTime Start, DateTime End)>();
+    await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
     {
-        var to = from.AddDays(7);
-        var opening = await LoadOpeningHoursAsync(connection, locationId, ct);
-
-        // Appointments of other patients are not visible to the caller, so read them
-        // through the specialist's own connection (read-only).
-        var busy = new List<(DateTime Start, DateTime End)>();
-        await using (var specialistConn = await _connectionFactory.GetAuthenticatedConnectionAsync(specialist.UserId))
-        {
-            busy.AddRange(await LoadAppointmentsAsync(
-                specialistConn, specialist.SpecialistId, from, to, ct, ignoreAppointmentId));
-            busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
-        }
-
-        // The minimum notice only applies to online booking by patients, not to specialists
-        var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
-        var earliestBookable = NowLocal().AddHours(noticeHours);
-
-        var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
-        var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
-
-        var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
-        var calendarChecked = status == CalendarLookupStatus.Ok;
-        if (calendarChecked)
-        {
-            foreach (var (start, end) in periods)
-            {
-                busy.Add((
-                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
-                    TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
-            }
-        }
-
-        var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
-        return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days);
+        busy.AddRange(await LoadAppointmentsAsync(
+            specialistConn, specialist.SpecialistId, from, to, ct, ignoreAppointmentId));
+        busy.AddRange(await LoadUnavailabilityAsync(specialistConn, specialist.SpecialistId, from, to, ct));
     }
+
+    // The minimum notice only applies to online booking by patients, not to specialists
+    var noticeHours = applyBookingNotice ? await GetMinBookingNoticeHoursAsync(connection, ct) : 0;
+    var earliestBookable = NowLocal().AddHours(noticeHours);
+
+    var fromUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(from, DateTimeKind.Unspecified), AppTimeZone);
+    var toUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(to, DateTimeKind.Unspecified), AppTimeZone);
+
+    // Google Calendar is optional: only use it when the lookup succeeded.
+    // When the link is expired or the lookup fails, we fall back to the database only
+    // (appointments + SpecialistUnavailability) instead of blocking the schedule.
+    var (status, periods) = await _googleCalendar.GetBusyPeriodsAsync(specialist.UserId, fromUtc, toUtc);
+    var calendarChecked = status == CalendarLookupStatus.Ok;
+    if (calendarChecked)
+    {
+        foreach (var (start, end) in periods)
+        {
+            busy.Add((
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(start, DateTimeKind.Utc), AppTimeZone),
+                TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(end, DateTimeKind.Utc), AppTimeZone)));
+        }
+    }
+
+    var days = BuildDays(from, durationQuarters, opening, busy, earliestBookable);
+    return new WeekScheduleDto(from, to.AddDays(-1), durationQuarters, calendarChecked, days);
+}
 
     // 2b. LoadAppointmentsAsync: optional appointment to ignore
     private static Task<List<(DateTime Start, DateTime End)>> LoadAppointmentsAsync(
