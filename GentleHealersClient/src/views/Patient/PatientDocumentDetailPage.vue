@@ -1,9 +1,9 @@
 <template>
   <main class="min-h-screen bg-blue-50/70 p-4 sm:p-6">
     <div class="mx-auto max-w-4xl">
-      <h1 v-if="isLoading || errorMessage" id="page-title" tabindex="-1" class="sr-only">{{ t.documentType }}</h1>
+      <h1 v-if="isLoading || errorMessage" id="page-title" tabindex="-1" class="sr-only">{{ t.itemLabel }}</h1>
       <p v-if="document" ref="documentAnnouncement" tabindex="-1" class="sr-only">
-        {{ t.documentType }}: {{ document.title }}. {{ t.documentDateLabel }}: {{ formatDate(document.createdAt) }}.
+        {{ t.itemTypes[document.type] }}: {{ document.title }}. {{ t.documentDateLabel }}: {{ formatDate(document.createdAt) }}.
         {{ t.documentAuthorLabel }}: {{ document.authorName }} ({{ document.authorRole }}).
         {{ t.noteHeading }}: {{ document.content || t.noNote }}.
         {{ t.attachment }}: {{ document.fileName || t.noAttachment }}.
@@ -14,7 +14,7 @@
       </p>
 
       <article v-else-if="document" class="rounded-xl border border-slate-300 bg-white p-5 shadow-xs sm:p-6">
-        <p class="mb-2 text-xs font-semibold text-slate-600">{{ t.documentType }}</p>
+        <p class="mb-2 text-xs font-semibold text-slate-600">{{ t.itemTypes[document.type] }}</p>
         <h1 id="page-title" tabindex="-1" class="break-words text-2xl font-bold text-blue-950 [overflow-wrap:anywhere]">{{ document.title }}</h1>
         <p class="mt-2 text-sm text-slate-600">
           <span class="sr-only">{{ t.documentDateLabel }}: </span>{{ formatDate(document.createdAt) }}
@@ -54,7 +54,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { parseJwt } from '@/services/JwtParser.js'
-import { getPatientDocuments, getPatientDocumentContent } from '@/services/patientDocuments'
+import { getPatientRecordItems, getPatientDocumentContent } from '@/services/patientDocuments'
 import nl from '@/features/patients/nl.json'
 
 const props = defineProps({
@@ -78,7 +78,7 @@ const goBack = () => userRole === 'Patient'
 
 onMounted(async () => {
   try {
-    const documents = await getPatientDocuments(props.patientId)
+    const documents = await getPatientRecordItems(props.patientId)
     document.value = documents.find((item) => item.recordItemId === props.recordItemId) ?? null
     if (!document.value) {
       errorMessage.value = t.documentNotFound

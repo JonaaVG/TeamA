@@ -24,6 +24,13 @@
           <h2 class="mb-4 text-lg font-bold text-blue-950">{{ t.formHeading }}</h2>
 
           <div class="mb-4">
+            <label for="record-type" class="mb-1 block text-sm font-semibold text-slate-800">{{ t.typeLabel }}</label>
+            <select id="record-type" v-model="form.type" :disabled="isSaving" :class="inputClass">
+              <option v-for="(label, type) in t.itemTypes" :key="type" :value="type">{{ label }}</option>
+            </select>
+          </div>
+
+          <div class="mb-4">
             <label for="record-title" class="mb-1 block text-sm font-semibold text-slate-800">{{ t.titleLabel }}</label>
             <input ref="titleInput" id="record-title" v-model="form.title" type="text" maxlength="200" required
               :aria-invalid="titleHasError ? 'true' : 'false'" :aria-describedby="titleHasError ? 'record-form-error' : undefined"
@@ -32,7 +39,7 @@
 
           <div class="mb-5">
             <label for="record-content" class="mb-1 block text-sm font-semibold text-slate-800">{{ t.noteLabel }}</label>
-            <textarea ref="contentInput" id="record-content" v-model="form.content" rows="5" maxlength="500" :disabled="isSaving"
+            <textarea ref="contentInput" id="record-content" v-model="form.content" rows="5" maxlength="500" :disabled="isSaving" :required="form.type !== 'Document' || !form.file"
               :aria-invalid="contentHasError ? 'true' : 'false'"
               :aria-describedby="contentHasError ? 'record-content-count record-form-error' : 'record-content-count'" :class="inputClass" />
             <p id="record-content-count" class="mt-1 text-right text-xs text-slate-600" aria-live="polite">
@@ -106,7 +113,7 @@ const patientAnnouncement = ref('')
 const titleHasError = computed(() => formError.value === t.titleRequired)
 const contentHasError = computed(() => formError.value === t.documentNeedsContentOrFile)
 const patient = reactive({ fullName: '', email: '' })
-const form = reactive({ title: '', content: '', file: null })
+const form = reactive({ type: 'Document', title: '', content: '', file: null })
 const maximumFileSize = 10 * 1024 * 1024
 const allowedExtensions = new Set(acceptedExtensions.split(',').map((extension) => extension.toLowerCase()))
 
@@ -158,7 +165,7 @@ async function save() {
     titleInput.value?.focus()
     return
   }
-  if (!form.content.trim() && !form.file) {
+  if (!form.content.trim() && (form.type !== 'Document' || !form.file)) {
     formError.value = t.documentNeedsContentOrFile
     contentInput.value?.focus()
     return
@@ -167,7 +174,7 @@ async function save() {
   isSaving.value = true
   try {
     await savePatientRecordItem(props.patientId, {
-      type: 'Document',
+      type: form.type,
       title: form.title.trim(),
       content: form.content.trim(),
       file: form.file,

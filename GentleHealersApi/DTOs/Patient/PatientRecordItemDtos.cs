@@ -10,7 +10,13 @@ public sealed record PatientRecordItemDto(
     string? Content,
     string AuthorName,
     string AuthorRole,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? FileName = null);
+
+public sealed record PatientTreatmentHistoryDto(
+    int AppointmentTreatmentId,
+    DateTime StartTime,
+    string Description);
 
 public sealed record PatientRecordPatientDto(
     int PatientId,

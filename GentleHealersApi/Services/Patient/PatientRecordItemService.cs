@@ -26,12 +26,12 @@ public sealed class PatientRecordItemService(ISqlConnectionFactory connectionFac
         await using var connection = await connectionFactory.GetAuthenticatedConnectionAsync(userId);
         await using var command = new SqlCommand("""
             SELECT ri.RecordItemId, ri.PatientId, ri.Type, ri.Title, ri.Content,
-                   CONCAT(u.FirstName, N' ', u.LastName) AS AuthorName, r.Name AS AuthorRole, ri.CreatedAt
+                   CONCAT(u.FirstName, N' ', u.LastName) AS AuthorName, r.Name AS AuthorRole, ri.CreatedAt, ri.FileName
             FROM dbo.RecordItem AS ri
             INNER JOIN dbo.AppUser AS u ON u.UserId = ri.CreatedByUserId
             INNER JOIN dbo.Role AS r ON r.RoleId = u.RoleId
             WHERE ri.PatientId = @PatientId
-              AND ri.Content IS NOT NULL
+              AND (ri.Content IS NOT NULL OR ri.FileName IS NOT NULL)
             ORDER BY ri.CreatedAt DESC, ri.RecordItemId DESC;
             """, connection);
         command.Parameters.Add("@PatientId", SqlDbType.Int).Value = patientId;
@@ -39,8 +39,34 @@ public sealed class PatientRecordItemService(ISqlConnectionFactory connectionFac
         var items = new List<PatientRecordItemDto>();
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
-            items.Add(Map(reader));
+            items.Add(Map(reader) with { FileName = reader.IsDBNull(8) ? null : reader.GetString(8) });
         return items;
+    }
+
+    public async Task<IReadOnlyList<PatientTreatmentHistoryDto>> GetTreatmentHistoryAsync(
+        int patientId, int userId, CancellationToken cancellationToken = default)
+    {
+        await using var connection = await connectionFactory.GetAuthenticatedConnectionAsync(userId);
+        // Appointment is not covered by the RecordItem security policy.
+        await using var command = new SqlCommand("""
+            SELECT att.AppointmentTreatmentId, a.StartTime, tc.Description
+            FROM dbo.Appointment AS a
+            INNER JOIN dbo.AppointmentTreatment AS att ON att.AppointmentId = a.AppointmentId
+            INNER JOIN dbo.TreatmentCode AS tc ON tc.TreatmentCodeId = att.TreatmentCodeId
+            WHERE a.PatientId = @PatientId
+              AND a.Status = N'Completed'
+              AND a.CancelledAt IS NULL
+              AND EXISTS (SELECT 1 FROM Security.fn_RecordItemPredicate(@PatientId))
+            ORDER BY a.StartTime DESC, att.AppointmentTreatmentId DESC;
+            """, connection);
+        command.Parameters.Add("@PatientId", SqlDbType.Int).Value = patientId;
+
+        var treatments = new List<PatientTreatmentHistoryDto>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            treatments.Add(new PatientTreatmentHistoryDto(
+                reader.GetInt32(0), reader.GetDateTime(1), reader.GetString(2)));
+        return treatments;
     }
 
     public async Task<PatientRecordItemDto> AddAsync(

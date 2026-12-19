@@ -308,7 +308,7 @@ async function hasVisibleRecordItems(patientId) {
   if (!/^[1-9]\d*$/.test(patientId)) return false
 
   try {
-    for (const section of ['medications', 'allergies', 'documents', 'record-items']) {
+    for (const section of ['medications', 'allergies', 'record-items', 'record-items/treatment-history']) {
       const { data } = await api.get(`/patient/${patientId}/${section}`)
       if (Array.isArray(data) && data.length > 0) return true
     }
