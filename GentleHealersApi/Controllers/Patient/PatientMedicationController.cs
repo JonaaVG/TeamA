@@ -24,6 +24,7 @@ namespace GentleHealersApi.Controllers.Patient
         }
 
         /// <summary>Gets the active medications of the patient.</summary>
+        [Authorize(Roles = "Patient,GeneralPractitioner,Specialist")]
         [HttpGet]
         [ProducesResponseType(typeof(List<PatientMedicationDto>), StatusCodes.Status200OK)]
         public Task<IActionResult> GetAll([FromRoute] int patientId) =>
@@ -31,6 +32,7 @@ namespace GentleHealersApi.Controllers.Patient
                 Ok(await _service.GetActiveAsync(patientId, User.GetUserIdFromClaims())));
 
         /// <summary>Gets one active medication of the patient.</summary>
+        [Authorize(Roles = "Patient,GeneralPractitioner,Specialist")]
         [HttpGet("{medicationId:int}")]
         [ProducesResponseType(typeof(PatientMedicationDto), StatusCodes.Status200OK)]
         public Task<IActionResult> Get([FromRoute] int patientId, [FromRoute] int medicationId) =>

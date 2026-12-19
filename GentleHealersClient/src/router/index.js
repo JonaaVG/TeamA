@@ -211,6 +211,23 @@ const routes = [
     props: (route) => ({ patientId: Number(route.params.patientId) }),
   },
   {
+    path: '/patienten/:patientId/dossier/toevoegen',
+    name: 'patient-record-add',
+    component: () => import('../views/Patient/PatientRecordAddPage.vue'),
+    meta: { auth: true, roles: ['GeneralPractitioner', 'Specialist', 'Nurse'] },
+    props: (route) => ({ patientId: Number(route.params.patientId) }),
+  },
+  {
+    path: '/patienten/:patientId/dossier/documenten/:recordItemId',
+    name: 'patient-document-detail',
+    component: () => import('../views/Patient/PatientDocumentDetailPage.vue'),
+    meta: { auth: true, roles: ['Patient', 'GeneralPractitioner', 'Specialist'] },
+    props: (route) => ({
+      patientId: Number(route.params.patientId),
+      recordItemId: Number(route.params.recordItemId),
+    }),
+  },
+  {
     path: '/patient/medisch-dossier',
     name: 'patient-own-medical-record',
     component: () => import('../views/Patient/PatientMedicalRecordPage.vue'),
@@ -291,7 +308,7 @@ async function hasVisibleRecordItems(patientId) {
   if (!/^[1-9]\d*$/.test(patientId)) return false
 
   try {
-    for (const section of ['medications', 'allergies', 'documents']) {
+    for (const section of ['medications', 'allergies', 'documents', 'record-items']) {
       const { data } = await api.get(`/patient/${patientId}/${section}`)
       if (Array.isArray(data) && data.length > 0) return true
     }

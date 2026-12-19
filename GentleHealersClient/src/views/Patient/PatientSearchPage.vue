@@ -3,6 +3,7 @@
     <h1 id="page-title" tabindex="-1" class="mb-6 text-2xl font-bold text-blue-950">
       {{ t.title }}
     </h1>
+    <p v-if="isNurse" class="-mt-3 mb-5 text-sm text-slate-700">{{ t.nurseIntro }}</p>
 
     <form class="mb-6 flex gap-4" @submit.prevent="handleSearch">
       <div class="relative flex-1">
@@ -10,7 +11,7 @@
         <input
           v-model="query"
           type="text"
-          :placeholder="t.placeholder"
+          :placeholder="isNurse ? t.nursePlaceholder : t.placeholder"
           :aria-label="t.searchLabel"
           class="w-full rounded-lg border border-slate-300 bg-white py-2 pl-10 pr-3"
         />
@@ -45,12 +46,13 @@
         >
           <div>
             <h2 class="font-bold text-blue-950">{{ p.firstName }} {{ p.lastName }}</h2>
-            <p class="text-sm text-slate-600">
+            <p v-if="!isNurse" class="text-sm text-slate-600">
               {{ t.bsn }}
               <span aria-hidden="true">{{ p.bsn }}</span>
               <span class="sr-only">{{ formatBsnForSpeech(p.bsn) }}</span>
             </p>
-            <p class="text-sm text-slate-600">{{ t.dateOfBirth }} {{ p.dateOfBirth }}</p>
+            <p v-if="!isNurse" class="text-sm text-slate-600">{{ t.dateOfBirth }} {{ p.dateOfBirth }}</p>
+            <p v-if="isNurse" class="text-sm text-slate-600">{{ p.email }}</p>
           </div>
 
           <div class="flex flex-wrap gap-2">
@@ -67,6 +69,32 @@
           </div>
         </li>
       </ul>
+
+      <nav
+        v-if="isNurse && totalPages > 1 && !errorMessage"
+        class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4"
+        :aria-label="t.paginationLabel"
+      >
+        <button
+          type="button"
+          :disabled="currentPage <= 1 || isLoading"
+          class="rounded-lg border border-blue-900 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+          @click="loadPage(currentPage - 1)"
+        >
+          {{ t.previousPage }}
+        </button>
+        <span class="text-sm text-slate-700" aria-live="polite">
+          {{ t.pageOf.replace('{page}', String(currentPage)).replace('{total}', String(totalPages)) }}
+        </span>
+        <button
+          type="button"
+          :disabled="currentPage >= totalPages || isLoading"
+          class="rounded-lg border border-blue-900 px-4 py-2 text-sm font-bold text-blue-950 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+          @click="loadPage(currentPage + 1)"
+        >
+          {{ t.nextPage }}
+        </button>
+      </nav>
     </div>
   </div>
 </template>
@@ -87,20 +115,26 @@ const patients = ref([])
 const isLoading = ref(false)
 const errorMessage = ref('')
 const hasSearched = ref(false)
+const currentPage = ref(1)
+const pageSize = 20
+const totalCount = ref(0)
+const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / pageSize)))
 
 const claims = computed(() => {
   const token = localStorage.getItem('token')
   return token ? parseJwt(token) : null
 })
 const userRole = computed(() => claims.value?.role ?? '')
+const isNurse = computed(() => userRole.value === 'Nurse')
 const actions = computed(() => patientActionsByRole[userRole.value] ?? [])
 
 // Format dynamic count announcement using nl.json templates
 const resultsAnnouncement = computed(() => {
-  if (patients.value.length === 1) {
+  const count = isNurse.value ? totalCount.value : patients.value.length
+  if (count === 1) {
     return t.resultsCountOne
   }
-  return t.resultsCountMany.replace('{count}', String(patients.value.length))
+  return t.resultsCountMany.replace('{count}', String(count))
 })
 
 // Space out digits so screen readers read BSN digit-by-digit instead of as a large number
@@ -111,20 +145,32 @@ const formatBsnForSpeech = (bsn) => {
 // Build accessible button label from nl.json template
 const getActionAriaLabel = (actionKey, patient) => {
   const fullName = `${patient.firstName} ${patient.lastName}`.trim()
+  if (isNurse.value) {
+    return t.nurseActionAriaLabel
+      .replace('{name}', fullName)
+      .replace('{email}', patient.email)
+  }
   return t.actionAriaLabel
     .replace('{action}', tActions[actionKey])
     .replace('{name}', fullName)
     .replace('{bsn}', formatBsnForSpeech(patient.bsn))
 }
 
-const fetchPatients = async (searchQuery = '') => {
+const fetchPatients = async (searchQuery = '', page = 1) => {
   errorMessage.value = ''
   isLoading.value = true
 
   try {
     const params = searchQuery ? { query: searchQuery } : {}
-    const response = await api.get('/patient/search', { params })
-    patients.value = response.data
+    const endpoint = isNurse.value ? '/patient/nurse-search' : '/patient/search'
+    if (isNurse.value) {
+      params.page = page
+      params.pageSize = pageSize
+    }
+    const response = await api.get(endpoint, { params })
+    patients.value = isNurse.value ? response.data.patients : response.data
+    currentPage.value = isNurse.value ? response.data.page : 1
+    totalCount.value = isNurse.value ? response.data.totalCount : patients.value.length
     hasSearched.value = true
   } catch (error) {
     patients.value = []
@@ -136,10 +182,16 @@ const fetchPatients = async (searchQuery = '') => {
 
 const handleSearch = async () => {
   const q = query.value.trim()
-  await fetchPatients(q)
+  await fetchPatients(q, 1)
+}
+
+const loadPage = async (page) => {
+  if (page < 1 || page > totalPages.value || page === currentPage.value) return
+  await fetchPatients(query.value.trim(), page)
 }
 
 onMounted(() => {
+  // Load the first page of matching patients for every role, including nurses.
   fetchPatients('')
 })
 </script>

@@ -24,6 +24,7 @@ namespace GentleHealersApi.Controllers.Patient
         }
 
         /// <summary>Gets the active allergies of the patient.</summary>
+        [Authorize(Roles = "Patient,GeneralPractitioner,Specialist")]
         [HttpGet]
         [ProducesResponseType(typeof(List<PatientAllergyDto>), StatusCodes.Status200OK)]
         public Task<IActionResult> GetAll([FromRoute] int patientId) =>
@@ -31,6 +32,7 @@ namespace GentleHealersApi.Controllers.Patient
                 Ok(await _service.GetActiveAsync(patientId, User.GetUserIdFromClaims())));
 
         /// <summary>Gets one active allergy of the patient.</summary>
+        [Authorize(Roles = "Patient,GeneralPractitioner,Specialist")]
         [HttpGet("{allergyId:int}")]
         [ProducesResponseType(typeof(PatientAllergyDto), StatusCodes.Status200OK)]
         public Task<IActionResult> Get([FromRoute] int patientId, [FromRoute] int allergyId) =>
