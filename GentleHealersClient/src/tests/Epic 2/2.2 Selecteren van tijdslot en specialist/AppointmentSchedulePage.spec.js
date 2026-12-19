@@ -116,26 +116,38 @@ describe('AppointmentSchedulePage – Epic 2.2', () => {
     expect(page.find('[role="status"]').text()).toContain('Beschikbare tijden geladen')
   })
 
-  it('TC 2.2.3 – toont een foutmelding en geen slots als Google Agenda niet beschikbaar is', async () => {
-    api.get.mockImplementation(async (url, { params } = {}) => {
-      if (url === '/referral-treatments/6001/scheduling') return { data: context }
-      if (url === '/referral-treatments/6001/specialists') return { data: specialists }
-      if (url === '/referral-treatments/6001/availability') {
-        return {
-          data: {
-            calendarUnavailable: true,
-            days: [{ date: params.weekStart, slots: [{ start: `${params.weekStart}T09:00:00` }] }],
-          },
+  // De API levert lokale tijdsloten als Google Agenda niet kan worden geraadpleegd.
+  it.each([false, true])(
+    'TC 2.2.3 – laat de patiënt een tijdslot kiezen zonder Google Agenda (calendarUnavailable=%s)',
+    async (calendarUnavailable) => {
+      api.get.mockImplementation(async (url, { params } = {}) => {
+        if (url === '/referral-treatments/6001/scheduling') return { data: context }
+        if (url === '/referral-treatments/6001/specialists') return { data: specialists }
+        if (url === '/referral-treatments/6001/availability') {
+          const date = params.weekStart
+          return {
+            data: {
+              calendarChecked: false,
+              calendarUnavailable,
+              days: [{ date: `${date}T00:00:00`, slots: [`${date}T09:00:00`] }],
+            },
+          }
         }
-      }
-      throw new Error(`Unexpected GET ${url}`)
-    })
+        throw new Error(`Unexpected GET ${url}`)
+      })
 
-    await openPage()
+      await openPage()
 
-    expect(page.get('[role="alert"]').text()).toContain('Google Agenda')
-    expect(page.findAll('[role="option"]')).toHaveLength(0)
-  })
+      expect(page.find('[role="alert"]').exists()).toBe(false)
+      const slot = page.get('[role="option"]')
+      expect(slot.text()).toBe('09:00')
+      await slot.trigger('click')
+      expect(slot.attributes('aria-selected')).toBe('true')
+
+      await page.get('button[aria-label^="Inplannen"]').trigger('click')
+      expect(page.get('[role="dialog"] #privacy-modal-appointment').text()).toContain('09:00')
+    },
+  )
 
   it('TC 2.2.1 – toont een duidelijke fout als de planning niet kan worden geladen', async () => {
     api.get.mockImplementation(async (url) => {
