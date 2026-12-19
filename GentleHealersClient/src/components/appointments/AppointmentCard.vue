@@ -26,9 +26,13 @@ const isSpecialist = computed(() => props.viewerRole === 'specialist')
 const isPatient = computed(() => props.viewerRole === 'patient')
 const actions = computed(() => props.appointment.actions ?? {})
 
-// Show buttons if explicitly enabled by backend flags OR via showActions fallback
-const canReschedule = computed(() => Boolean(actions.value.canReschedule) || props.showActions)
-const canCancel = computed(() => Boolean(actions.value.canCancel) || props.showActions)
+function flag(name) {
+  const value = actions.value[name]
+  return value === undefined ? props.showActions : Boolean(value)
+}
+
+const canReschedule = computed(() => flag('canReschedule'))
+const canCancel = computed(() => flag('canCancel'))
 
 // Visible text, e.g. "07-12-2026, 13:00 – 13:45"
 const when = computed(() => {
