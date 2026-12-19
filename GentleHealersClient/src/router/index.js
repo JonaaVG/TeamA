@@ -260,6 +260,12 @@ const routes = [
     }
   },
   {
+    path: '/patient/toegang',
+    name: 'patient-record-access',
+    component: () => import('@/views/Patient/RecordAccessPage.vue'),
+    meta: { role: 'Patient' },
+  },
+  {
     path: '/access-denied',
     name: 'accessDenied',
     component: () => import('../views/AccessDeniedPage.vue'),
@@ -315,7 +321,7 @@ router.beforeEach(async (to, from, next) => {
   } else if (to.meta.roles && !to.meta.roles.includes(userRole)) {
     next({ name: 'accessDenied' })
   } else if (to.name === 'patient-record' && userRole === 'Specialist'
-             && !(await hasVisibleRecordItems(to.params.patientId))) {
+    && !(await hasVisibleRecordItems(to.params.patientId))) {
     next({ name: 'accessDenied' })
   } else {
     // Allow navigation
