@@ -32,6 +32,24 @@ public sealed class PatientRecordItemsController(IPatientRecordItemService recor
         }
     }
 
+    [HttpGet("treatment-history")]
+    [Authorize(Roles = "GeneralPractitioner,Specialist")]
+    [ProducesResponseType(typeof(IReadOnlyList<PatientTreatmentHistoryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<PatientTreatmentHistoryDto>>> GetTreatmentHistory(
+        int patientId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var treatments = await recordItems.GetTreatmentHistoryAsync(
+                patientId, User.GetUserIdFromClaims(), cancellationToken);
+            return Ok(treatments);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Unauthorized();
+        }
+    }
+
     [HttpPost]
     [Authorize(Roles = "GeneralPractitioner,Specialist,Nurse")]
     [ProducesResponseType(typeof(PatientRecordItemDto), StatusCodes.Status201Created)]

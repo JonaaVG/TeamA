@@ -17,6 +17,11 @@ export async function getPatientRecordItems(patientId) {
   return data
 }
 
+export async function getPatientTreatmentHistory(patientId) {
+  const { data } = await api.get(`/patient/${patientId}/record-items/treatment-history`)
+  return data
+}
+
 export async function savePatientRecordItem(patientId, form) {
   const body = new FormData()
   body.append('type', form.type)
