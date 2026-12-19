@@ -39,23 +39,17 @@
           </div>
         </details>
 
-        <RouterLink
-          v-if="userRole === 'Patient'"
-          class="nav-menu-link"
-          :to="{ name: 'patient-own-medical-record' }"
-          @click="close"
-        >
-          Medisch dossier
-        </RouterLink>
-
-        <RouterLink
-          v-if="userRole === 'Patient'"
-          class="nav-menu-link"
-          :to="{ name: 'patient-profile' }"
-          @click="close"
-        >
-          Mijn gegevens
-        </RouterLink>
+        <template v-if="userRole === 'Patient'">
+          <RouterLink class="nav-menu-link" :to="{ name: 'patient-own-medical-record' }" @click="close">
+            Medisch dossier
+          </RouterLink>
+          <RouterLink class="nav-menu-link" :to="{ name: 'patient-record-access' }" @click="close">
+            Dossiertoegang beheren
+          </RouterLink>
+          <RouterLink class="nav-menu-link" :to="{ name: 'patient-profile' }" @click="close">
+            Mijn gegevens
+          </RouterLink>
+        </template>
 
         <RouterLink
           v-if="canImportTreatmentCatalog"
@@ -209,10 +203,6 @@ const roleMenuSections = computed(() => {
       {
         label: 'Afspraken',
         items: [{ label: 'Afspraken', to: '/patient/afspraken' }],
-      },
-      {
-        label: 'Medisch dossier',
-        items: [{ label: 'Toegang beheren', to: '/patient/toegang' }],
       },
     ]
   }

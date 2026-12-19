@@ -280,7 +280,7 @@ const routes = [
     path: '/patient/toegang',
     name: 'patient-record-access',
     component: () => import('@/views/Patient/RecordAccessPage.vue'),
-    meta: { role: 'Patient' },
+    meta: { auth: true, roles: ['Patient'] },
   },
   {
     path: '/access-denied',
