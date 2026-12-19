@@ -9,6 +9,7 @@
       v-if="showNavigation"
       :profile-name="profileName"
       :profile-role="profileRole"
+      :profile-specialties="profileSpecialties"
       @logout="handleLogout"
     >
       <template #menu="{ close }">
@@ -71,6 +72,7 @@
           <p class="profile-identity">
             <span>{{ profileName }}</span>
             <span class="profile-identity-role">{{ profileRole }}</span>
+            <span v-if="profileSpecialties" class="profile-identity-role">Specialisme: {{ profileSpecialties }}</span>
           </p>
           <button type="button" class="profile-logout" @click="logout">
             Uitloggen
@@ -86,13 +88,14 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TopNavigation from '@/components/TopNavigation.vue'
 import patientPracticeImportText from '@/features/patientPracticeImport/nl.json'
 import { canImportTreatmentCodes } from '@/features/treatmentCodes/access'
 import nl from '@/features/treatmentCodes/nl.json'
 import { parseJwt } from '@/services/JwtParser.js'
+import api from '@/services/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -106,6 +109,23 @@ const claims = computed(() => {
 })
 
 const userRole = computed(() => claims.value?.role ?? '')
+const specialistProfile = ref(null)
+const profileSpecialties = computed(() => specialistProfile.value?.specialties?.join(', ') || '')
+watch([userRole, () => route.fullPath], async (_, __, onCleanup) => {
+  if (userRole.value !== 'Specialist') {
+    specialistProfile.value = null
+    return
+  }
+  if (specialistProfile.value) return
+  let active = true
+  onCleanup(() => { active = false })
+  try {
+    const { data } = await api.get('/specialists/me/profile')
+    if (active) specialistProfile.value = data
+  } catch {
+    if (active) specialistProfile.value = null
+  }
+}, { immediate: true })
 const profileRole = computed(() => {
   const labels = {
     Patient: 'Patiënt',
@@ -120,6 +140,7 @@ const profileRole = computed(() => {
   return labels[userRole.value] ?? userRole.value
 })
 const profileName = computed(() => {
+  if (userRole.value === 'Specialist' && specialistProfile.value?.name) return specialistProfile.value.name
   const firstName = claims.value?.firstName ?? claims.value?.given_name
   const lastName = claims.value?.lastName ?? claims.value?.family_name
   const fullName = [firstName, lastName].filter(Boolean).join(' ')

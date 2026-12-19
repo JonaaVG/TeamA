@@ -29,7 +29,7 @@
           ref="profileTrigger"
           class="profile-trigger"
           type="button"
-          :aria-label="`Profielmenu openen voor ${props.profileName}, rol ${props.profileRole}`"
+          :aria-label="`Profielmenu openen voor ${props.profileName}, rol ${props.profileRole}${props.profileSpecialties ? `, specialisme ${props.profileSpecialties}` : ''}`"
           aria-controls="profile-panel"
           :aria-expanded="profileOpen"
           @click="toggleProfile"
@@ -40,6 +40,7 @@
               <span v-if="props.profileRole" class="profile-role">
                 {{ props.profileRole }}
               </span>
+              <span v-if="props.profileSpecialties" class="profile-role">Specialisme: {{ props.profileSpecialties }}</span>
             </slot>
           </span>
           <span class="profile-chevron" aria-hidden="true">⌄</span>
@@ -123,6 +124,7 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 const props = defineProps({
   profileName: { type: String, default: 'Naam' },
   profileRole: { type: String, default: '' },
+  profileSpecialties: { type: String, default: '' },
 })
 
 const emit = defineEmits(['logout'])
