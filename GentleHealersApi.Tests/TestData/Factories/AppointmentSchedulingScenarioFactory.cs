@@ -406,11 +406,16 @@ public sealed class AppointmentSchedulingScenarioFactory
         """, ("@Name", $"E2 Test Location {nonce}"), ("@Street", "Teststraat"),
         ("@HouseNumber", 22), ("@PostalCode", "1234AB"), ("@City", "Best")));
 
-    private int InsertSpecialty(string name, int locationId) => Convert.ToInt32(Scalar("""
-        INSERT INTO dbo.Specialty (Name, LocationId)
-        OUTPUT INSERTED.SpecialtyId
-        VALUES (@Name, @LocationId);
-        """, ("@Name", name), ("@LocationId", locationId)));
+    private int InsertSpecialty(string name, int locationId)
+    {
+        bool specialtyHasLocation = Convert.ToInt32(Scalar(
+            "SELECT CASE WHEN COL_LENGTH(N'dbo.Specialty', N'LocationId') IS NULL THEN 0 ELSE 1 END;")) == 1;
+        string sql = specialtyHasLocation
+            ? "INSERT INTO dbo.Specialty (Name, LocationId) OUTPUT INSERTED.SpecialtyId VALUES (@Name, @LocationId);"
+            : "INSERT INTO dbo.Specialty (Name) OUTPUT INSERTED.SpecialtyId VALUES (@Name);";
+        return Convert.ToInt32(Scalar(sql,
+            ("@Name", name), ("@LocationId", locationId)));
+    }
 
     private int InsertTreatmentCode(
         string careCode, int specialtyId, int durationQuarters, string? description = null) =>
@@ -448,14 +453,19 @@ public sealed class AppointmentSchedulingScenarioFactory
         referralCommand.Parameters.Add("@GeneralPractitionerId", SqlDbType.Int).Value = practitionerProfileId;
         int referralId = Convert.ToInt32(referralCommand.ExecuteScalar());
 
-        using var treatmentCommand = new SqlCommand("""
-            INSERT INTO dbo.ReferralTreatment (ReferralId, TreatmentCodeId, DurationQuarters, Status)
-            OUTPUT INSERTED.ReferralTreatmentId
-            VALUES (@ReferralId, @TreatmentCodeId, @DurationQuarters, N'Open');
-            """, connection);
+        bool hasReferralCode = Convert.ToInt32(Scalar(
+            "SELECT CASE WHEN COL_LENGTH(N'dbo.ReferralTreatment', N'ReferralCode') IS NULL THEN 0 ELSE 1 END;")) == 1;
+        string treatmentSql = hasReferralCode
+            ? "INSERT INTO dbo.ReferralTreatment (ReferralId, TreatmentCodeId, DurationQuarters, Status, ReferralCode) " +
+              "OUTPUT INSERTED.ReferralTreatmentId VALUES (@ReferralId, @TreatmentCodeId, @DurationQuarters, N'Open', @ReferralCode);"
+            : "INSERT INTO dbo.ReferralTreatment (ReferralId, TreatmentCodeId, DurationQuarters, Status) " +
+              "OUTPUT INSERTED.ReferralTreatmentId VALUES (@ReferralId, @TreatmentCodeId, @DurationQuarters, N'Open');";
+        using var treatmentCommand = new SqlCommand(treatmentSql, connection);
         treatmentCommand.Parameters.Add("@ReferralId", SqlDbType.Int).Value = referralId;
         treatmentCommand.Parameters.Add("@TreatmentCodeId", SqlDbType.Int).Value = treatmentCodeId;
         treatmentCommand.Parameters.Add("@DurationQuarters", SqlDbType.Int).Value = durationQuarters;
+        if (hasReferralCode)
+            treatmentCommand.Parameters.Add("@ReferralCode", SqlDbType.NVarChar, 8).Value = Guid.NewGuid().ToString("N")[..8];
         return Convert.ToInt32(treatmentCommand.ExecuteScalar());
     }
 
