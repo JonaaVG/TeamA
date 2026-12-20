@@ -3,9 +3,10 @@ using System.Security.Claims;
 using GentleHealersApi.Controllers.Patient;
 using GentleHealersApi.DTOs.Patient;
 using GentleHealersApi.Services.Interfaces.Patient;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Authorization;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Moq;
 
 namespace GentleHealersApi.Tests.US_3_1;
@@ -83,14 +84,29 @@ public sealed class US_3_1_PatientRecordDocumentsControllerTests
     [TestMethod]
     public void ControllerRequiresAuthenticationAndExposesReadOnlyActions()
     {
-        Assert.IsNotNull(typeof(PatientRecordDocumentsController).GetCustomAttribute<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>());
+        var controller = typeof(PatientRecordDocumentsController);
+        Assert.IsNotNull(controller.GetCustomAttribute<AuthorizeAttribute>());
+        Assert.IsNull(controller.GetCustomAttribute<AllowAnonymousAttribute>());
 
-        var actions = typeof(PatientRecordDocumentsController)
-            .GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
-        Assert.AreEqual(2, actions.Length, "The document API should expose only list and content actions.");
-        Assert.IsTrue(actions.All(action => action.GetCustomAttribute<HttpGetAttribute>() is not null));
-        Assert.IsFalse(actions.Any(action => action.GetCustomAttribute<HttpPostAttribute>() is not null));
-        Assert.IsFalse(actions.Any(action => action.GetCustomAttribute<HttpPutAttribute>() is not null));
-        Assert.IsFalse(actions.Any(action => action.GetCustomAttribute<HttpDeleteAttribute>() is not null));
+        // De patiënt heeft alleen leesrechten. Uploaden is voorbehouden aan huisartsen en specialisten.
+        var actions = controller.GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+        var readers = new[] { "Patient", "GeneralPractitioner", "Specialist" };
+        var writers = new[] { "GeneralPractitioner", "Specialist" };
+        Assert.AreEqual(3, actions.Length);
+        AssertAccess(nameof(PatientRecordDocumentsController.Get), "GET", readers);
+        AssertAccess(nameof(PatientRecordDocumentsController.GetContent), "GET", readers);
+        AssertAccess(nameof(PatientRecordDocumentsController.Upload), "POST", writers);
+
+        void AssertAccess(string name, string verb, string[] roles)
+        {
+            var action = actions.Single(a => a.Name == name);
+            Assert.IsNull(action.GetCustomAttribute<AllowAnonymousAttribute>(), name);
+            var methods = action.GetCustomAttributes().OfType<IActionHttpMethodProvider>()
+                .SelectMany(attribute => attribute.HttpMethods).ToArray();
+            CollectionAssert.AreEqual(new[] { verb }, methods, name);
+            var allowed = action.GetCustomAttribute<AuthorizeAttribute>()?.Roles;
+            Assert.IsNotNull(allowed, name);
+            CollectionAssert.AreEquivalent(roles, allowed.Split(',', StringSplitOptions.TrimEntries), name);
+        }
     }
 }

@@ -56,22 +56,35 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
     [TestMethod]
     public void TC_2_4_3_01_CancellationWithin48HoursIsBlockedAndWarnsAboutFee()
     {
-        var scenario = CreateScenario(hoursUntilAppointment: 24);
+        var scenario = CreateScenario();
         SignInAsPatient(scenario);
-        var button = Card(scenario).FindElements(CancelButton).FirstOrDefault();
-        if (button is not null && button.Displayed && button.Enabled)
+        Card(scenario).FindElement(CancelButton).Click();
+        var confirm = Visible(By.CssSelector("dialog[open] button[type='submit']"));
+
+        // Simulate crossing the deadline while the patient has the confirmation dialog open.
+        var lateStart = scenario.StartTime.AddDays(-2);
+        using (var connection = OpenConnection())
+        using (var command = connection.CreateCommand())
         {
-            button.Click();
-            Visible(By.CssSelector("dialog[open] button[type='submit']")).Click();
-            var warning = Wait.Until(_ => Browser.FindElements(By.CssSelector("dialog[open] [role='alert']"))
-                .FirstOrDefault(element => element.Displayed && element.Text.Length > 0));
-            AssertNotice(warning.Text);
+            command.CommandText = """
+                EXEC sys.sp_set_session_context @key = N'UserId', @value = @patientUser;
+                UPDATE dbo.Appointment SET StartTime = @lateStart
+                WHERE AppointmentId = @appointment AND PatientId = @patient;
+                """;
+            command.Parameters.AddWithValue("@patientUser", scenario.PatientUserId);
+            command.Parameters.AddWithValue("@appointment", scenario.AppointmentId);
+            command.Parameters.AddWithValue("@patient", scenario.PatientId);
+            command.Parameters.AddWithValue("@lateStart", lateStart);
+            command.ExecuteNonQuery();
         }
-        else
-        {
-            AssertNotice(Card(scenario).Text);
-        }
-        Assert.AreEqual(Planned, ReadAppointment(scenario).Status, "The late cancellation must leave the appointment scheduled.");
+        Assert.AreEqual((Planned, lateStart), ReadAppointment(scenario));
+        confirm.Click();
+        AssertNotice(Visible(By.CssSelector("dialog[open] [role='alert']")).Text);
+        Assert.AreEqual((Planned, lateStart), ReadAppointment(scenario), "A stale dialog must not cancel the appointment.");
+
+        Open(PatientAppointments);
+        Assert.IsFalse(Card(scenario).FindElements(CancelButton).Any(button => button.Displayed),
+            "The cancel button must be hidden inside the notice period.");
     }
 
     // Checks that rescheduling within 48 hours keeps the original slot and shows a warning about the no-show charge.
@@ -80,18 +93,13 @@ public sealed class US_2_4_AppointmentChangesTests : StorySeleniumTestBase
     {
         var scenario = CreateScenario(hoursUntilAppointment: 24);
         SignInAsPatient(scenario);
-        var link = Card(scenario).FindElements(By.CssSelector("a[href$='/verzetten']")).FirstOrDefault();
-        if (link is not null && link.Displayed && link.Enabled)
-        {
-            link.Click();
-            var warning = Visible(By.CssSelector("[role='alert']"));
-            AssertNotice(warning.Text);
-            Assert.AreEqual(0, Browser.FindElements(By.CssSelector("[role='option']")).Count, "Blocked appointments must not offer a new slot.");
-        }
-        else
-        {
-            AssertNotice(Card(scenario).Text);
-        }
+        Assert.IsFalse(Card(scenario).FindElements(By.CssSelector("a[href$='/verzetten']")).Any(link => link.Displayed),
+            "The reschedule link must be hidden inside the notice period.");
+
+        // A saved link must still show the warning and must not offer replacement slots.
+        Open($"{PatientAppointments}/{scenario.AppointmentId}/verzetten");
+        AssertNotice(Visible(By.CssSelector("main [role='alert']")).Text);
+        Assert.AreEqual(0, Browser.FindElements(By.CssSelector("[role='option']")).Count, "Blocked appointments must not offer a new slot.");
         Assert.AreEqual((Planned, scenario.StartTime), ReadAppointment(scenario), "The appointment must remain on the initial time slot.");
     }
 

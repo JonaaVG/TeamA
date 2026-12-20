@@ -27,7 +27,7 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
     {
         var patient = CreatePatientScenario();
         const string documentTitle = "US 3.1 eigen dossier document";
-        InsertDocument(patient, documentTitle);
+        int recordItemId = InsertDocument(patient, documentTitle);
 
         SignIn(patient.PatientUser);
         _driver.FindElement(By.CssSelector(".menu-trigger")).Click();
@@ -36,9 +36,8 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
             .Single(link => link.Text.Trim() == "Medisch dossier")
             .Click();
 
-        Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
-        Assert.IsTrue(WaitForText(By.CssSelector("li"), documentTitle));
-        Assert.IsTrue(_driver.FindElements(By.TagName("button")).Any(button => button.Text.Trim() == "Bekijken"));
+        AssertPatientDossier(patient);
+        AssertDocumentLink(patient, recordItemId, documentTitle);
     }
 
     [TestMethod]
@@ -192,19 +191,22 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
         SignIn(patient.GeneralPractitioner);
         _driver.Navigate().GoToUrl($"{BaseUrl}/patienten/{patient.Patient.PatientId}/dossier");
 
-        Assert.IsTrue(WaitForText(By.CssSelector("li"), documentTitle));
-        Assert.IsTrue(_driver.FindElements(By.TagName("button")).Any(button => button.Text.Trim() == "Bekijken"));
+        AssertPatientDossier(patient);
+        AssertDocumentLink(patient, recordItemId, documentTitle);
 
-        var contentResponse = RequestApi("GET",
-            $"/api/patient/{patient.Patient.PatientId}/documents/{recordItemId}/content");
+        var documents = $"/api/patient/{patient.Patient.PatientId}/documents";
+        var contentPath = $"{documents}/{recordItemId}/content";
+        var contentResponse = RequestApi("GET", contentPath);
         Assert.AreEqual(200, contentResponse.StatusCode, "De gekoppelde huisarts mag de bestandsinhoud bekijken.");
 
-        var postResponse = RequestApi("POST", $"/api/patient/{patient.Patient.PatientId}/documents", "{}");
-        var putResponse = RequestApi("PUT", $"/api/patient/{patient.Patient.PatientId}/documents/{recordItemId}/content", "{}");
-        var deleteResponse = RequestApi("DELETE", $"/api/patient/{patient.Patient.PatientId}/documents/{recordItemId}/content");
-        Assert.IsTrue(postResponse.StatusCode is 404 or 405);
+        // US 3.5 staat een nieuwe upload toe. De bestaande bijlage blijft alleen-lezen.
+        var upload = RequestApi("POST", documents, "%PDF-1.4 nieuw", "us31-nieuw.pdf");
+        Assert.AreEqual(201, upload.StatusCode, "De gekoppelde huisarts mag een nieuw document toevoegen.");
+        var putResponse = RequestApi("PUT", contentPath, "{}");
+        var deleteResponse = RequestApi("DELETE", contentPath);
         Assert.IsTrue(putResponse.StatusCode is 404 or 405);
         Assert.IsTrue(deleteResponse.StatusCode is 404 or 405);
+        Assert.AreEqual(contentResponse, RequestApi("GET", contentPath), "De bestaande bijlage moet ongewijzigd blijven.");
     }
 
     [TestMethod]
@@ -215,18 +217,20 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
         SignIn(patient.PatientUser);
         OpenOwnDossier(patient);
 
-        Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
-        Assert.IsFalse(_driver.FindElements(By.TagName("button")).Any(button =>
+        Assert.IsFalse(_driver.FindElements(By.CssSelector("main button, main a")).Any(button =>
             button.Text.Contains("toevoegen", StringComparison.OrdinalIgnoreCase) ||
             button.Text.Contains("wijzigen", StringComparison.OrdinalIgnoreCase) ||
             button.Text.Contains("verwijderen", StringComparison.OrdinalIgnoreCase)));
 
+        var documentWrite = RequestApi("POST", $"/api/patient/{patient.Patient.PatientId}/documents",
+            "%PDF-1.4 nieuw", "us31-nieuw.pdf");
         var medicationWrite = RequestApi("POST",
             $"/api/patient/{patient.Patient.PatientId}/medications",
             "{\"medicationName\":\"Verboden testmedicatie\",\"dosage\":\"1\",\"frequency\":\"Dagelijks\"}");
         var allergyWrite = RequestApi("POST",
             $"/api/patient/{patient.Patient.PatientId}/allergies",
             "{\"substance\":\"Verboden testallergie\",\"severity\":\"Mild\"}");
+        Assert.AreEqual(403, documentWrite.StatusCode);
         Assert.AreEqual(403, medicationWrite.StatusCode);
         Assert.AreEqual(403, allergyWrite.StatusCode);
     }
@@ -347,7 +351,22 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
     private void OpenOwnDossier(PatientScenario patient)
     {
         _driver.Navigate().GoToUrl($"{BaseUrl}/patient/medisch-dossier");
-        Assert.IsTrue(WaitForText(By.Id("page-title"), patient.DisplayName));
+        AssertPatientDossier(patient);
+    }
+
+    private void AssertPatientDossier(PatientScenario patient)
+    {
+        Assert.IsTrue(WaitForText(By.Id("page-title"), "Medisch dossier"));
+        Assert.IsTrue(WaitForText(By.CssSelector("section[aria-labelledby='record-patient-heading'] p"), patient.DisplayName));
+    }
+
+    private void AssertDocumentLink(PatientScenario patient, int recordItemId, string title)
+    {
+        var path = $"/patienten/{patient.Patient.PatientId}/dossier/documenten/{recordItemId}";
+        var link = By.CssSelector($"section[aria-labelledby='documents-heading'] li a[href='{path}']");
+        Assert.IsTrue(WaitForText(link, "Bekijken"));
+        var row = _driver.FindElement(link).FindElement(By.XPath("ancestor::li[1]"));
+        StringAssert.Contains(row.Text, title);
     }
 
     private bool WaitForText(By selector, string text) => new WebDriverWait(_driver, TimeSpan.FromSeconds(10))
@@ -360,15 +379,23 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
     private void WaitForElement(By selector) => new WebDriverWait(_driver, TimeSpan.FromSeconds(10))
         .Until(driver => driver.FindElements(selector).Any(element => element.Displayed));
 
-    private ApiResponse RequestApi(string method, string path, string body = "")
+    private ApiResponse RequestApi(string method, string path, string body = "", string? fileName = null)
     {
         const string script = """
             const done = arguments[arguments.length - 1];
             const method = arguments[0];
             const path = arguments[1];
-            const body = arguments[2];
+            let body = arguments[2];
+            const fileName = arguments[3];
             const token = localStorage.getItem('token');
-            const headers = { 'Content-Type': 'application/json' };
+            const headers = {};
+            if (fileName) {
+              const form = new FormData();
+              form.append('file', new Blob([body], { type: 'application/pdf' }), fileName);
+              body = form;
+            } else if (body) {
+              headers['Content-Type'] = 'application/json';
+            }
             if (token) headers.Authorization = `Bearer ${token}`;
             fetch(path, {
               method,
@@ -377,7 +404,7 @@ public sealed class US_3_1_MedicalRecordAccessSeleniumTests : TestBase
             }).then(async response => done({ status: response.status, body: await response.text() }))
               .catch(error => done({ status: 0, body: String(error) }));
             """;
-        var result = ((IJavaScriptExecutor)_driver).ExecuteAsyncScript(script, method, path, body)
+        var result = ((IJavaScriptExecutor)_driver).ExecuteAsyncScript(script, method, path, body, fileName)
             as Dictionary<string, object>
             ?? throw new InvalidOperationException("The browser did not return an API response.");
         return new ApiResponse(Convert.ToInt32(result["status"]), result["body"]?.ToString() ?? string.Empty);

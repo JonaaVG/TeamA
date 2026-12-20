@@ -403,30 +403,46 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
     [TestMethod]
     [TestCategory("AC-2.2.3")]
     [TestCategory("TC-2.2.3-03-Agenda-onbereikbaar")]
-    public void AgendaNietBeschikbaarToontMeldingEnGeenTijdsloten()
+    public void VerlopenGoogleAgendaLaatAlleenInternBeschikbareTijdslotenKiezen()
     {
         var hours = new Dictionary<int, (TimeSpan Open, TimeSpan Close)>
         {
-            [2] = (TimeSpan.FromHours(9), TimeSpan.FromHours(17)),
+            [1] = (TimeSpan.FromHours(9), TimeSpan.FromHours(12)),
         };
         var scenario = _scenarioFactory.Create(
             specialistCount: 1,
             openingHours: hours,
             standardDurationQuarters: 3);
-        _scenarioFactory.AddExpiredGoogleCalendarConnection(scenario.Specialists[0].Account.UserId);
+        var specialist = scenario.Specialists[0];
+        _scenarioFactory.AddExpiredGoogleCalendarConnection(specialist.Account.UserId);
 
-        OpenSchedulingPage(scenario,
-            expectedScheduleError: "De Google Agenda van deze specialist kon niet worden gecontroleerd");
-        _schedulePage.AdvanceToNextWeek();
+        // De interne afspraak en afwezigheid blijven gelden als de Google-koppeling is verlopen.
+        var otherReferral = _scenarioFactory.AddOpenReferralTreatment(scenario, "Bestaande afspraak");
+        _scenarioFactory.AddExistingAppointment(
+            scenario with { ReferralTreatmentId = otherReferral }, specialist,
+            _bookableMonday.ToDateTime(new TimeOnly(9, 45)), durationQuarters: 3);
+        _scenarioFactory.AddSpecialistUnavailability(
+            specialist.SpecialistId,
+            _bookableMonday.ToDateTime(new TimeOnly(11, 15)),
+            _bookableMonday.ToDateTime(new TimeOnly(12, 0)));
 
-        Assert.IsEmpty(_schedulePage.WaitForSlots(),
-            "Er mogen geen tijdsloten als beschikbaar worden getoond wanneer de gekoppelde agenda niet kan worden gecontroleerd.");
-        var message = _schedulePage.WaitForScheduleError("De Google Agenda van deze specialist kon niet worden gecontroleerd");
-        Assert.IsTrue(message.Contains("Er zijn daarom geen tijdsloten beschikbaar", StringComparison.Ordinal));
-        Assert.IsTrue(message.Contains("koppeling te herstellen", StringComparison.Ordinal));
+        OpenSchedulingPage(scenario);
+        _schedulePage.AdvanceFromCurrentWeekTo(_bookableMonday);
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                new DisplayedScheduleSlot(_bookableMonday, new TimeOnly(9, 0)),
+                new DisplayedScheduleSlot(_bookableMonday, new TimeOnly(10, 30))
+            },
+            _schedulePage.WaitForSlots().ToArray(),
+            "Alleen om 09:00 en 10:30 passen 45 minuten zonder overlap met de afspraak of afwezigheid.");
+
+        _schedulePage.SelectSlot(_bookableMonday, new TimeOnly(10, 30));
+        _schedulePage.OpenPrivacyConfirmation();
+        StringAssert.Contains(_schedulePage.ReadPrivacyDialogText(), "10:30");
     }
 
-    private void OpenSchedulingPage(AppointmentSchedulingScenario scenario, string? expectedScheduleError = null)
+    private void OpenSchedulingPage(AppointmentSchedulingScenario scenario)
     {
         _driver.Navigate().GoToUrl($"{BaseUrl}/login");
         var loginPage = new LoginPage(_driver);
@@ -440,14 +456,6 @@ public sealed class US_2_2_SelectSpecialistAndTimeSlotSeleniumTests : TestBase
         _schedulePage.WaitForSlots();
         var alerts = _driver.FindElements(By.CssSelector("main p[role='alert']"))
             .Where(element => element.Displayed).Select(element => element.Text.Trim()).ToArray();
-        if (expectedScheduleError is null)
-        {
-            Assert.IsEmpty(alerts, "De planningpagina hoort zonder laadfout te openen.");
-        }
-        else
-        {
-            Assert.IsTrue(alerts.Any(message => message.Contains(expectedScheduleError, StringComparison.Ordinal)),
-                $"De planningpagina hoort de verwachte melding te tonen: {expectedScheduleError}");
-        }
+        Assert.IsEmpty(alerts, "De planningpagina hoort zonder laadfout te openen.");
     }
 }

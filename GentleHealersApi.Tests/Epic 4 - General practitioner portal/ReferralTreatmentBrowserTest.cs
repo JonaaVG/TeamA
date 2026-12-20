@@ -273,14 +273,25 @@ public abstract class ReferralTreatmentBrowserTest
         // The specialist agenda opens on today's schedule.
         var startTime = DateTime.Today.AddHours(10);
         Execute("""
+            SET XACT_ABORT ON;
+            BEGIN TRANSACTION;
+
             INSERT INTO dbo.Appointment
                 (ReferralTreatmentId, PatientId, SpecialistId, SpecialtyId, StartTime, DurationQuarters, CreatedByUserId)
             SELECT t.ReferralTreatmentId, @Patient, @Specialist, c.SpecialtyId, @Start, t.DurationQuarters, @Creator
             FROM dbo.ReferralTreatment AS t
             JOIN dbo.TreatmentCode AS c ON c.TreatmentCodeId = t.TreatmentCodeId
             WHERE t.ReferralTreatmentId = @Treatment;
+
+            -- A normal booking grants the selected specialist access on behalf of the patient.
+            EXEC sys.sp_set_session_context @key=N'UserId', @value=@PatientUser;
+            INSERT INTO dbo.RecordAccess (PatientId, UserId, GrantedVia)
+            VALUES (@Patient, @SpecialistUser, N'Patient');
+
+            COMMIT TRANSACTION;
             """,
             ("@Treatment", treatment.Id), ("@Patient", Patient.Id), ("@Specialist", specialistId),
+            ("@PatientUser", Patient.Account.UserId), ("@SpecialistUser", specialist.UserId),
             ("@Start", startTime), ("@Creator", _practitioner.UserId));
         SignIn(specialist);
         OpenPortalMenuLink("/specialist/agenda");

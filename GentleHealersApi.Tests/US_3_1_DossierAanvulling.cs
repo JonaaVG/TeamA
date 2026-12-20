@@ -32,7 +32,6 @@ public sealed class US_3_1_DossierAanvulling : StorySeleniumTestBase
         var other = CreateRecord();
         OpenPatientMenu(own);
 
-        Assert.AreEqual($"{own.Account.FirstName} {own.Account.LastName}", Browser.FindElement(By.Id("page-title")).Text);
         Assert.IsFalse(Browser.FindElement(Documents).Text.Contains(other.Title));
         OpenAndCheckFile(own);
         WaitForRecord(own);
@@ -168,18 +167,32 @@ public sealed class US_3_1_DossierAanvulling : StorySeleniumTestBase
     private void OpenAndCheckFile(Record record)
     {
         Wait.Until(d => d.FindElement(Documents).Text.Contains(record.Title));
-        var section = Browser.FindElement(Documents);
-        var actions = section.FindElements(By.CssSelector("button, a, input, [role='button']")).Where(e => e.Displayed);
-        var button = actions.Single();
-        Assert.AreEqual("Bekijken", button.Text);
+        var patient = Browser.FindElements(By.CssSelector("section[aria-labelledby='record-patient-heading'] p"));
+        CollectionAssert.Contains(patient.Select(p => p.Text).ToArray(), $"{record.Account.FirstName} {record.Account.LastName}");
+
+        // De huisarts mag nieuwe documenten toevoegen, maar dit bestaande document alleen bekijken.
+        var row = Browser.FindElement(Documents).FindElements(By.TagName("li"))
+            .Single(item => item.FindElement(By.TagName("p")).Text == record.Title);
+        var actions = By.CssSelector("button, a, input, select, textarea, [role='button'], [contenteditable='true']");
+        var view = row.FindElements(actions).Single(e => e.Displayed);
+        Assert.AreEqual("Bekijken", view.Text);
+        Assert.AreEqual($"/patienten/{record.Patient.PatientId}/dossier/documenten/{record.DocumentId}", view.GetDomAttribute("href"));
+        view.Click();
+
+        var detail = Wait.Until(d => d.FindElement(By.CssSelector("main article")));
+        Assert.AreEqual(record.Title, detail.FindElement(By.TagName("h1")).Text);
+        var attachment = detail.FindElements(actions).Single(e => e.Displayed);
+        StringAssert.Contains(attachment.Text, "test.txt");
+        Assert.AreEqual("_blank", attachment.GetDomAttribute("target"));
         var original = Browser.CurrentWindowHandle;
-        button.Click();
+        attachment.Click();
         var tab = Wait.Until(d => d.WindowHandles.SingleOrDefault(handle => handle != original));
         Browser.SwitchTo().Window(tab!);
         Wait.Message = "Het geopende bestand toont niet de inhoud van het bijbehorende testdocument.";
         Wait.Until(d => d.FindElement(By.TagName("body")).Text == record.FileText);
         Browser.Close();
         Browser.SwitchTo().Window(original);
+        Click(By.XPath("//main//button[normalize-space(.)='Terug naar dossier']"));
     }
 
     private void WaitForRecord(Record record)
